@@ -1,0 +1,2051 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b2436" />
+  <meta name="description" content="텍스트로 작성한 멜로디와 4성부 화성풀이를 피아노로 들어보고, 코드 반주와 시벨리우스 악보(.musicxml)·미디(.mid)로 저장하는 웹앱 피아고(Piago)" />
+  <title>피아고 (Piago) - 멜로디·화성풀이 스케치</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg-canvas: #f4f1ea;
+      --bg-glow: rgba(197, 139, 43, 0.08);
+      --card-bg: #ffffff;
+      --surface-soft: #faf8f4;
+      --surface-tint: #f3f6fb;
+      --ink-strong: #151b26;
+      --ink-main: #232b38;
+      --ink-muted: #566070;
+      --border-soft: #e6dfd3;
+      --border-mid: #cfc7b8;
+      --primary: #24477a;
+      --primary-hover: #1a355d;
+      --primary-soft: #eef3fa;
+      --accent: #313d7a;
+      --accent-hover: #252f61;
+      --brass: #b57a1e;
+      --brass-soft: #fdf6e7;
+      --brass-border: #ead5a8;
+      --status-idle-bg: #f4f2ec;
+      --status-idle-text: #3d4654;
+      --status-idle-bar: #8c95a3;
+      --status-running-bg: #eef4fc;
+      --status-running-text: #1b417a;
+      --status-running-bar: #24477a;
+      --status-done-bg: #edf8f3;
+      --status-done-text: #0d5c42;
+      --status-done-bar: #15805d;
+      --status-error-bg: #fdf1f1;
+      --status-error-text: #9e1c1c;
+      --status-error-bar: #c82828;
+      --radius-lg: 22px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow-card: 0 18px 42px rgba(21, 27, 38, 0.08), 0 2px 8px rgba(21, 27, 38, 0.04);
+      --shadow-btn: 0 4px 12px rgba(36, 71, 122, 0.20);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(circle at 12% 8%, var(--bg-glow), transparent 42%),
+        radial-gradient(circle at 88% 92%, rgba(36, 71, 122, 0.07), transparent 46%);
+      color: var(--ink-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: max(28px, env(safe-area-inset-top)) 20px max(36px, env(safe-area-inset-bottom));
+      line-height: 1.55;
+    }
+
+    .container {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      max-width: 680px;
+      margin: auto 0;
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      border: 1px solid var(--border-soft);
+      padding: 38px 34px 34px;
+    }
+
+    /* 피아노 건반과 악보 선을 연상시키는 상단 포인트 바 (순수 CSS 장식) */
+    .container::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: linear-gradient(90deg, #18202c 0%, #24477a 62%, #c58b2b 100%);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--brass-soft);
+      color: #7d500c;
+      border: 1px solid var(--brass-border);
+      font-weight: 700;
+      font-size: 0.84rem;
+      letter-spacing: 0.02em;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    .header h1 {
+      font-size: clamp(1.5rem, 3.6vw, 1.9rem);
+      font-weight: 800;
+      color: var(--ink-strong);
+      letter-spacing: -0.025em;
+      margin-bottom: 10px;
+      line-height: 1.25;
+    }
+
+    .header p:not(.badge) {
+      color: var(--ink-muted);
+      font-size: 0.94rem;
+      line-height: 1.6;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    /* 파일 정보 카드 */
+    .file-box {
+      border: 1.5px dashed var(--border-mid);
+      border-radius: var(--radius-md);
+      padding: 20px 18px;
+      text-align: center;
+      background-color: var(--surface-soft);
+      margin-bottom: 12px;
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .file-box.has-file {
+      border-style: solid;
+      border-color: #9cb6dc;
+      background-color: var(--primary-soft);
+      box-shadow: inset 0 0 0 1px rgba(36, 71, 122, 0.06);
+    }
+
+    .file-label {
+      font-size: 0.83rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      letter-spacing: 0.02em;
+      margin-bottom: 6px;
+    }
+
+    .file-name {
+      font-size: 1.03rem;
+      font-weight: 700;
+      color: var(--ink-strong);
+      word-break: break-word;
+    }
+
+    /* 버튼 공통 */
+    button {
+      appearance: none;
+      width: 100%;
+      min-height: 48px;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 18px;
+      font-family: inherit;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      touch-action: manipulation;
+    }
+
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 3px solid var(--brass);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .btn-attach {
+      background-color: #1c2432;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(21, 27, 38, 0.16);
+      margin-bottom: 20px;
+    }
+
+    .btn-attach:hover:not(:disabled) {
+      background-color: #2c374c;
+      transform: translateY(-1px);
+    }
+
+    /* 상태메시지 */
+    .status-section {
+      margin-bottom: 22px;
+    }
+
+    .status-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      margin-bottom: 7px;
+    }
+
+    .status-box {
+      border-radius: 12px;
+      padding: 15px 18px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      line-height: 1.55;
+      border: 1px solid transparent;
+      border-left-width: 4px;
+    }
+
+    .status-box.idle {
+      background-color: var(--status-idle-bg);
+      color: var(--status-idle-text);
+      border-color: var(--border-soft);
+      border-left-color: var(--status-idle-bar);
+    }
+
+    .status-box.running {
+      background-color: var(--status-running-bg);
+      color: var(--status-running-text);
+      border-color: #c5d8f3;
+      border-left-color: var(--status-running-bar);
+    }
+
+    .status-box.done {
+      background-color: var(--status-done-bg);
+      color: var(--status-done-text);
+      border-color: #b5e4d2;
+      border-left-color: var(--status-done-bar);
+    }
+
+    .status-box.error {
+      background-color: var(--status-error-bg);
+      color: var(--status-error-text);
+      border-color: #f3c4c4;
+      border-left-color: var(--status-error-bar);
+    }
+
+    .status-box.running::before {
+      content: "";
+      width: 17px;
+      height: 17px;
+      border: 2.5px solid rgba(27, 65, 122, 0.22);
+      border-top-color: var(--status-running-text);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* 숨김 속성 연동 */
+    [hidden] {
+      display: none !important;
+    }
+
+    /* 곡 정보 및 재생 본문 */
+    .player-section {
+      margin-top: 22px;
+      border-top: 1px solid var(--border-soft);
+      padding-top: 22px;
+    }
+
+    .song-info-card {
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+
+    .song-info-card h2 {
+      font-size: 1.12rem;
+      font-weight: 800;
+      color: var(--ink-strong);
+      margin-bottom: 12px;
+      letter-spacing: -0.015em;
+    }
+
+    .song-meta-list {
+      list-style: none;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px 16px;
+      font-size: 0.93rem;
+      color: var(--ink-main);
+    }
+
+    .song-meta-list li {
+      background: #ffffff;
+      border: 1px solid var(--border-soft);
+      border-radius: 9px;
+      padding: 8px 11px;
+    }
+
+    .song-meta-list li strong {
+      color: var(--ink-muted);
+      font-weight: 700;
+      margin-right: 6px;
+      font-size: 0.86rem;
+    }
+
+    .option-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      padding: 12px 16px;
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+    }
+
+    .option-label {
+      font-size: 0.93rem;
+      font-weight: 700;
+      color: var(--ink-strong);
+      white-space: nowrap;
+    }
+
+    .option-select {
+      flex: 1;
+      max-width: 240px;
+      min-height: 44px;
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--ink-strong);
+      background-color: #ffffff;
+      border: 1px solid var(--border-mid);
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .metronome-option {
+      margin-bottom: 14px;
+    }
+
+    .player-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .btn-play {
+      background-color: var(--primary);
+      color: #ffffff;
+      box-shadow: var(--shadow-btn);
+    }
+
+    .btn-play:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-stop {
+      background-color: #fdf2f2;
+      color: #a61e1e;
+      border: 1px solid #f2c6c6;
+    }
+
+    .btn-stop:hover:not(:disabled) {
+      background-color: #fbe4e4;
+    }
+
+    /* 코드 반주 설정 및 4성부 패널 */
+    .harmony-panel {
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+
+    .harmony-panel h2 {
+      font-size: 1.03rem;
+      font-weight: 800;
+      color: var(--ink-strong);
+      margin-bottom: 13px;
+      letter-spacing: -0.01em;
+    }
+
+    .check-group {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 13px;
+    }
+
+    .check-option,
+    .radio-option {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-height: 48px;
+      padding: 11px 14px;
+      background-color: #ffffff;
+      border: 1.5px solid #d7d0c3;
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--ink-strong);
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .check-option:hover,
+    .radio-option:hover {
+      background-color: var(--primary-soft);
+      border-color: #8ca8d4;
+    }
+
+    .check-option.is-checked,
+    .radio-option.is-checked,
+    .check-option:has(input:checked),
+    .radio-option:has(input:checked) {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+
+    .check-option input[type="checkbox"],
+    .radio-option input[type="radio"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .harmony-panel .option-row {
+      background-color: #ffffff;
+      border-color: #d7d0c3;
+    }
+
+    .btn-harmonize {
+      background-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(49, 61, 122, 0.22);
+      margin-top: 4px;
+    }
+
+    .btn-harmonize:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    /* 생성된 3가지 코드 반주 스타일 선택 */
+    .harmony-results {
+      background-color: var(--surface-tint);
+      border: 1px solid #c6d4ec;
+      border-radius: var(--radius-md);
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+
+    .harmony-results h2 {
+      font-size: 1.03rem;
+      font-weight: 800;
+      color: var(--ink-strong);
+      margin-bottom: 12px;
+      letter-spacing: -0.01em;
+    }
+
+    .harmony-radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 13px;
+    }
+
+    .harmony-desc {
+      font-size: 0.91rem;
+      color: var(--ink-muted);
+      margin-bottom: 11px;
+      line-height: 1.5;
+    }
+
+    .harmony-length-warning {
+      background-color: var(--brass-soft);
+      color: #7d4e08;
+      border: 1px solid var(--brass-border);
+      border-left: 4px solid var(--brass);
+      border-radius: 10px;
+      padding: 13px 15px;
+      font-size: 0.91rem;
+      font-weight: 600;
+      line-height: 1.55;
+      margin-bottom: 15px;
+    }
+
+    .voice-check-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+
+    .chord-summary {
+      background: #18202c;
+      color: #f6f3ec;
+      border: 1px solid #2b3648;
+      padding: 15px 16px;
+      border-radius: 11px;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.91rem;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      max-height: 240px;
+      overflow-y: auto;
+      margin-bottom: 13px;
+    }
+
+    /* 저장 섹션 */
+    .save-section {
+      border-top: 1px solid var(--border-soft);
+      padding-top: 18px;
+    }
+
+    .save-target-hint {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--ink-main);
+      margin-bottom: 11px;
+    }
+
+    .save-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-midi {
+      background-color: #eef1fb;
+      color: #273475;
+      border: 1px solid #c6cff0;
+      padding: 13px 14px;
+      font-size: 0.93rem;
+    }
+
+    .btn-midi:hover:not(:disabled) {
+      background-color: #e1e7f8;
+    }
+
+    .btn-musicxml {
+      background-color: #eaf6f0;
+      color: #0d5840;
+      border: 1px solid #b3dfcb;
+      padding: 13px 14px;
+      font-size: 0.93rem;
+    }
+
+    .btn-musicxml:hover:not(:disabled) {
+      background-color: #d9efe4;
+    }
+
+    .btn-shutdown {
+      background-color: var(--surface-soft);
+      color: var(--ink-muted);
+      border: 1px solid var(--border-soft);
+      padding: 12px 16px;
+      font-size: 0.92rem;
+      margin-top: 22px;
+    }
+
+    .btn-shutdown:hover:not(:disabled) {
+      background-color: #fdf1f1;
+      color: #9e1c1c;
+      border-color: #f2c6c6;
+    }
+
+    #melodyFileInput {
+      display: none;
+    }
+
+    /* 태블릿·스마트폰 반응형 대응 */
+    @media (max-width: 600px) {
+      body {
+        padding: max(14px, env(safe-area-inset-top)) 12px max(24px, env(safe-area-inset-bottom));
+      }
+
+      .container {
+        padding: 26px 18px 24px;
+        border-radius: 18px;
+      }
+
+      .option-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 13px 14px;
+      }
+
+      .option-select {
+        max-width: none;
+        width: 100%;
+        font-size: 16px; /* iOS Safari 포커스 자동 확대 방지 */
+      }
+
+      .harmony-panel,
+      .harmony-results,
+      .song-info-card {
+        padding: 16px 15px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .song-meta-list,
+      .voice-check-grid,
+      .save-controls {
+        grid-template-columns: 1fr;
+      }
+
+      .player-controls {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="header" role="presentation">
+      <p class="badge"><span aria-hidden="true">🎹</span> 피아고 (Piago)</p>
+      <h1>텍스트 멜로디·화성풀이 스케치</h1>
+      <p id="headerIntroText">멜로디 또는 4성부 화성풀이 텍스트 파일(.txt)을 첨부해 규칙을 검토하고 피아노로 들어본 뒤, 멜로디의 코드 반주 3가지 스타일을 만들거나 시벨리우스 악보(.musicxml)와 미디(.mid)로 저장합니다.</p>
+    </div>
+
+    <!-- 숨겨진 텍스트 파일 업로드 Input -->
+    <input
+      type="file"
+      id="melodyFileInput"
+      accept=".txt,text/plain"
+      aria-hidden="true"
+      tabindex="-1"
+    />
+
+    <!-- 첨부된 파일 표시 박스 -->
+    <div id="fileBox" class="file-box" role="presentation">
+      <p class="file-label">첨부된 텍스트 파일</p>
+      <p id="fileNameDisplay" class="file-name">첨부된 파일 없음 ('텍스트 파일 첨부하기' 버튼을 눌러주세요)</p>
+    </div>
+
+    <!-- 파일 첨부 버튼 -->
+    <button type="button" id="attachBtn" class="btn-attach">
+      <span aria-hidden="true">📄</span> 텍스트 파일 첨부하기
+    </button>
+
+    <!-- 상태메시지 -->
+    <div class="status-section" role="presentation">
+      <p class="status-title" aria-hidden="true">상태메시지</p>
+      <p id="statusBox" class="status-box idle" role="status" aria-live="polite" aria-atomic="true">대기 중 (멜로디 또는 화성풀이 텍스트 파일을 첨부해 주세요)</p>
+    </div>
+
+    <!-- 검증 통과 후 표시되는 곡 정보, 재생, 코드 반주 생성 및 저장 -->
+    <div id="playerSection" class="player-section" role="presentation" hidden>
+      <div class="song-info-card" role="presentation">
+        <h2 id="songTitleHeading">곡 정보</h2>
+        <ul id="melodyMetaList" class="song-meta-list">
+          <li><strong>조성:</strong><span id="metaKey">-</span></li>
+          <li><strong>박자:</strong><span id="metaTimeSig">-</span></li>
+          <li><strong>빠르기:</strong><span id="metaTempo">-</span></li>
+          <li><strong>마디 수:</strong><span id="metaBars">-</span></li>
+        </ul>
+        <ul id="harmonyMetaList" class="song-meta-list" hidden>
+          <li><strong>형식:</strong><span>4성부 화성풀이</span></li>
+          <li><strong>빠르기:</strong><span id="metaHarmonyTempo">-</span></li>
+          <li><strong>전체 길이:</strong><span id="metaHarmonyLength">-</span></li>
+          <li><strong>총 음표 수:</strong><span id="metaHarmonyNotes">-</span></li>
+        </ul>
+      </div>
+
+      <p id="harmonyLengthWarning" class="harmony-length-warning" hidden></p>
+
+      <!-- 단선율 멜로디 전용 제어 -->
+      <div id="melodyOnlyControls" role="presentation">
+        <div class="option-row" role="presentation">
+          <span class="option-label" aria-hidden="true">재생 시작 마디</span>
+          <select id="startBarSelect" class="option-select" aria-label="재생 시작 마디"></select>
+        </div>
+
+        <div class="check-option metronome-option" role="presentation">
+          <input type="checkbox" id="metronomeCheckbox" aria-label="메트로놈" />
+          <span aria-hidden="true">메트로놈</span>
+        </div>
+
+        <div class="player-controls" role="presentation">
+          <button type="button" id="playBtn" class="btn-play">
+            <span aria-hidden="true">▶️</span> 멜로디만 듣기
+          </button>
+          <button type="button" id="stopBtn" class="btn-stop" disabled>
+            <span aria-hidden="true">⏹</span> 정지
+          </button>
+        </div>
+
+        <!-- 코드 반주 생성 설정 -->
+        <div class="harmony-panel" role="presentation">
+          <h2>코드 반주 만들기 (기본: 주3화음)</h2>
+
+          <div class="check-group" role="presentation">
+            <div class="check-option" role="presentation">
+              <input type="checkbox" id="useSecondaryCheckbox" aria-label="부3화음 포함" />
+              <span aria-hidden="true">부3화음 포함</span>
+            </div>
+            <div class="check-option" role="presentation">
+              <input type="checkbox" id="useNondiatonicCheckbox" aria-label="논다이아토닉 코드 포함 (부3화음 자동 포함)" />
+              <span aria-hidden="true">논다이아토닉 코드 포함 (부3화음 자동 포함)</span>
+            </div>
+            <div class="check-option is-checked" role="presentation">
+              <input type="checkbox" id="useCadenceCheckbox" aria-label="마지막 마디를 종지로 마무리" checked />
+              <span aria-hidden="true">마지막 마디를 종지로 마무리</span>
+            </div>
+          </div>
+
+          <div class="option-row" role="presentation">
+            <span class="option-label" aria-hidden="true">한 마디 최대 코드 수</span>
+            <select id="maxChordsSelect" class="option-select" aria-label="한 마디 최대 코드 수">
+              <option value="1">마디당 최대 1개</option>
+              <option value="2" selected>마디당 최대 2개</option>
+              <option value="3">마디당 최대 3개</option>
+              <option value="4">마디당 최대 4개</option>
+            </select>
+          </div>
+
+          <button type="button" id="harmonizeBtn" class="btn-harmonize">
+            <span aria-hidden="true">🎼</span> 코드 반주 3가지 스타일 만들기
+          </button>
+        </div>
+
+        <!-- 생성된 3가지 코드 반주 스타일 선택 및 미리 듣기 -->
+        <div id="harmonyResultsSection" class="harmony-results" role="presentation" hidden>
+          <h2>코드 반주 스타일 선택</h2>
+
+          <div id="harmonyRadioGroup" class="harmony-radio-group" role="presentation">
+            <div class="radio-option is-checked" role="presentation">
+              <input type="radio" name="harmonyOption" id="harmonyOpt1" value="1" aria-label="1번 스타일" checked />
+              <span id="harmonyLabel1" aria-hidden="true">1번 스타일</span>
+            </div>
+            <div class="radio-option" role="presentation">
+              <input type="radio" name="harmonyOption" id="harmonyOpt2" value="2" aria-label="2번 스타일" />
+              <span id="harmonyLabel2" aria-hidden="true">2번 스타일</span>
+            </div>
+            <div class="radio-option" role="presentation">
+              <input type="radio" name="harmonyOption" id="harmonyOpt3" value="3" aria-label="3번 스타일" />
+              <span id="harmonyLabel3" aria-hidden="true">3번 스타일</span>
+            </div>
+            <div class="radio-option" role="presentation">
+              <input type="radio" name="harmonyOption" id="harmonyOpt0" value="0" aria-label="반주 없이 멜로디만 사용" />
+              <span aria-hidden="true">반주 없이 멜로디만 사용</span>
+            </div>
+          </div>
+
+          <p id="selectedHarmonyDesc" class="harmony-desc" hidden></p>
+          <pre id="chordSummaryPre" class="chord-summary" hidden></pre>
+
+          <div class="player-controls" role="presentation" style="margin-bottom: 0;">
+            <button type="button" id="playWithHarmonyBtn" class="btn-play">
+              <span aria-hidden="true">🎹</span> 선택한 반주와 함께 듣기
+            </button>
+            <button type="button" id="stopHarmonyBtn" class="btn-stop" disabled>
+              <span aria-hidden="true">⏹</span> 정지
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4성부 화성풀이 전용 제어 -->
+      <div id="harmonyExerciseControls" class="harmony-panel" role="presentation" hidden>
+        <h2>재생할 성부 선택</h2>
+
+        <div class="voice-check-grid" role="presentation">
+          <div class="check-option is-checked" role="presentation">
+            <input type="checkbox" id="voiceCheck_soprano" data-voice-id="soprano" aria-label="소프라노" checked />
+            <span id="voiceLabel_soprano" aria-hidden="true">소프라노</span>
+          </div>
+          <div class="check-option is-checked" role="presentation">
+            <input type="checkbox" id="voiceCheck_alto" data-voice-id="alto" aria-label="알토" checked />
+            <span id="voiceLabel_alto" aria-hidden="true">알토</span>
+          </div>
+          <div class="check-option is-checked" role="presentation">
+            <input type="checkbox" id="voiceCheck_tenor" data-voice-id="tenor" aria-label="테너" checked />
+            <span id="voiceLabel_tenor" aria-hidden="true">테너</span>
+          </div>
+          <div class="check-option is-checked" role="presentation">
+            <input type="checkbox" id="voiceCheck_bass" data-voice-id="bass" aria-label="베이스" checked />
+            <span id="voiceLabel_bass" aria-hidden="true">베이스</span>
+          </div>
+        </div>
+
+        <div class="player-controls" role="presentation" style="margin-bottom: 0;">
+          <button type="button" id="playHarmonyExBtn" class="btn-play">
+            <span aria-hidden="true">🎹</span> 화음 듣기
+          </button>
+          <button type="button" id="stopHarmonyExBtn" class="btn-stop" disabled>
+            <span aria-hidden="true">⏹</span> 정지
+          </button>
+        </div>
+      </div>
+
+      <!-- 저장 -->
+      <div class="save-section" role="presentation">
+        <p id="saveTargetHint" class="save-target-hint">현재 저장 대상: 멜로디 단독</p>
+        <div class="save-controls" role="presentation">
+          <button type="button" id="downloadMusicXmlBtn" class="btn-musicxml">
+            <span aria-hidden="true">🎼</span> 시벨리우스 악보(.musicxml) 저장
+          </button>
+          <button type="button" id="downloadMidiBtn" class="btn-midi">
+            <span aria-hidden="true">💾</span> 미디(.mid) 저장
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 로컬 Mac 실행 시에만 표시되는 프로그램 종료 버튼 -->
+    <button type="button" id="shutdownBtn" class="btn-shutdown" hidden>
+      피아고 프로그램 종료
+    </button>
+  </main>
+
+  <!-- 브라우저 내장 핵심 음악 엔진 (GitHub Pages 및 로컬 공용) -->
+  <script src="./js/parser.js"></script>
+  <script src="./js/harmonizer.js"></script>
+  <script src="./js/midi_builder.js"></script>
+  <script src="./js/musicxml_builder.js"></script>
+
+  <script>
+    const melodyFileInput = document.getElementById('melodyFileInput');
+    const attachBtn = document.getElementById('attachBtn');
+    const fileBox = document.getElementById('fileBox');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const statusBox = document.getElementById('statusBox');
+    const playerSection = document.getElementById('playerSection');
+    const songTitleHeading = document.getElementById('songTitleHeading');
+    const melodyMetaList = document.getElementById('melodyMetaList');
+    const harmonyMetaList = document.getElementById('harmonyMetaList');
+    const metaKey = document.getElementById('metaKey');
+    const metaTimeSig = document.getElementById('metaTimeSig');
+    const metaTempo = document.getElementById('metaTempo');
+    const metaBars = document.getElementById('metaBars');
+    const metaHarmonyTempo = document.getElementById('metaHarmonyTempo');
+    const metaHarmonyLength = document.getElementById('metaHarmonyLength');
+    const metaHarmonyNotes = document.getElementById('metaHarmonyNotes');
+    const harmonyLengthWarning = document.getElementById('harmonyLengthWarning');
+    const melodyOnlyControls = document.getElementById('melodyOnlyControls');
+    const harmonyExerciseControls = document.getElementById('harmonyExerciseControls');
+    const voiceCheckboxes = {
+      soprano: document.getElementById('voiceCheck_soprano'),
+      alto: document.getElementById('voiceCheck_alto'),
+      tenor: document.getElementById('voiceCheck_tenor'),
+      bass: document.getElementById('voiceCheck_bass'),
+    };
+    const voiceLabels = {
+      soprano: document.getElementById('voiceLabel_soprano'),
+      alto: document.getElementById('voiceLabel_alto'),
+      tenor: document.getElementById('voiceLabel_tenor'),
+      bass: document.getElementById('voiceLabel_bass'),
+    };
+    const playHarmonyExBtn = document.getElementById('playHarmonyExBtn');
+    const stopHarmonyExBtn = document.getElementById('stopHarmonyExBtn');
+    const startBarSelect = document.getElementById('startBarSelect');
+    const metronomeCheckbox = document.getElementById('metronomeCheckbox');
+    const playBtn = document.getElementById('playBtn');
+    const stopBtn = document.getElementById('stopBtn');
+
+    const useSecondaryCheckbox = document.getElementById('useSecondaryCheckbox');
+    const useNondiatonicCheckbox = document.getElementById('useNondiatonicCheckbox');
+    const useCadenceCheckbox = document.getElementById('useCadenceCheckbox');
+    const maxChordsSelect = document.getElementById('maxChordsSelect');
+    const harmonizeBtn = document.getElementById('harmonizeBtn');
+
+    const harmonyResultsSection = document.getElementById('harmonyResultsSection');
+    const harmonyRadios = Array.from(document.querySelectorAll('input[name="harmonyOption"]'));
+    const harmonyLabels = {
+      1: document.getElementById('harmonyLabel1'),
+      2: document.getElementById('harmonyLabel2'),
+      3: document.getElementById('harmonyLabel3'),
+    };
+    const selectedHarmonyDesc = document.getElementById('selectedHarmonyDesc');
+    const chordSummaryPre = document.getElementById('chordSummaryPre');
+    const playWithHarmonyBtn = document.getElementById('playWithHarmonyBtn');
+    const stopHarmonyBtn = document.getElementById('stopHarmonyBtn');
+    const saveTargetHint = document.getElementById('saveTargetHint');
+
+    const downloadMusicXmlBtn = document.getElementById('downloadMusicXmlBtn');
+    const downloadMidiBtn = document.getElementById('downloadMidiBtn');
+    const shutdownBtn = document.getElementById('shutdownBtn');
+
+    const MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024;
+    const isLocalHost = (
+      window.location.hostname === '127.0.0.1'
+      || window.location.hostname === 'localhost'
+    );
+    const localApiBase = isLocalHost ? '' : null;
+
+    let isLocalServerMode = false;
+    let heartbeatTimer = null;
+    let currentSong = null;
+    let harmonyOptionsMap = {};
+    let selectedOptionId = 0; // 0 = 멜로디 단독, 1/2/3 = 선택한 코드 반주 스타일
+    let isServerStopped = false;
+    let isPlaying = false;
+
+    // Web Audio API 상태 (그랜드 피아노 로컬 샘플 재생 + 합성 폴백 + 경고 효과음 공용)
+    let audioCtx = null;
+    let audioUnlocked = false;
+    let activeSources = [];
+    let playbackFinishTimer = null;
+
+    // Salamander Grand Piano (Yamaha C5) 88건반 3반음 간격 경량 샘플 매핑
+    const PIANO_SAMPLE_ENTRIES = [
+      { midi: 21, file: 'A0.mp3' },
+      { midi: 24, file: 'C1.mp3' },
+      { midi: 27, file: 'Ds1.mp3' },
+      { midi: 30, file: 'Fs1.mp3' },
+      { midi: 33, file: 'A1.mp3' },
+      { midi: 36, file: 'C2.mp3' },
+      { midi: 39, file: 'Ds2.mp3' },
+      { midi: 42, file: 'Fs2.mp3' },
+      { midi: 45, file: 'A2.mp3' },
+      { midi: 48, file: 'C3.mp3' },
+      { midi: 51, file: 'Ds3.mp3' },
+      { midi: 54, file: 'Fs3.mp3' },
+      { midi: 57, file: 'A3.mp3' },
+      { midi: 60, file: 'C4.mp3' },
+      { midi: 63, file: 'Ds4.mp3' },
+      { midi: 66, file: 'Fs4.mp3' },
+      { midi: 69, file: 'A4.mp3' },
+      { midi: 72, file: 'C5.mp3' },
+      { midi: 75, file: 'Ds5.mp3' },
+      { midi: 78, file: 'Fs5.mp3' },
+      { midi: 81, file: 'A5.mp3' },
+      { midi: 84, file: 'C6.mp3' },
+      { midi: 87, file: 'Ds6.mp3' },
+      { midi: 90, file: 'Fs6.mp3' },
+      { midi: 93, file: 'A6.mp3' },
+      { midi: 96, file: 'C7.mp3' },
+      { midi: 99, file: 'Ds7.mp3' },
+      { midi: 102, file: 'Fs7.mp3' },
+      { midi: 105, file: 'A7.mp3' },
+      { midi: 108, file: 'C8.mp3' },
+    ];
+
+    const rawSamplePromises = {};
+    const decodedSampleBuffers = {};
+    const decodeSamplePromises = {};
+
+    function syncCheckedCardStyles() {
+      document.querySelectorAll('.check-option, .radio-option').forEach((row) => {
+        const input = row.querySelector('input[type="checkbox"], input[type="radio"]');
+        if (input) {
+          row.classList.toggle('is-checked', Boolean(input.checked));
+        }
+      });
+    }
+
+    function findClosestSampleEntry(targetMidi) {
+      let best = PIANO_SAMPLE_ENTRIES[0];
+      let bestDist = Math.abs(targetMidi - best.midi);
+      for (let i = 1; i < PIANO_SAMPLE_ENTRIES.length; i += 1) {
+        const entry = PIANO_SAMPLE_ENTRIES[i];
+        const dist = Math.abs(targetMidi - entry.midi);
+        if (dist < bestDist) {
+          best = entry;
+          bestDist = dist;
+        }
+      }
+      return best;
+    }
+
+    function fetchRawPianoSample(entry) {
+      if (!rawSamplePromises[entry.midi]) {
+        const url = `./audio/piano/${entry.file}`;
+        rawSamplePromises[entry.midi] = fetch(url)
+          .then((res) => {
+            if (!res.ok) {
+              throw new Error(`Sample load failed: ${entry.file}`);
+            }
+            return res.arrayBuffer();
+          })
+          .catch(() => null);
+      }
+      return rawSamplePromises[entry.midi];
+    }
+
+    function loadPianoSampleBuffer(ctx, entry) {
+      if (decodedSampleBuffers[entry.midi]) {
+        return Promise.resolve(decodedSampleBuffers[entry.midi]);
+      }
+      if (!decodeSamplePromises[entry.midi]) {
+        decodeSamplePromises[entry.midi] = fetchRawPianoSample(entry)
+          .then((arrBuf) => {
+            if (!arrBuf) {
+              return null;
+            }
+            return ctx.decodeAudioData(arrBuf.slice(0));
+          })
+          .then((audioBuf) => {
+            if (audioBuf) {
+              decodedSampleBuffers[entry.midi] = audioBuf;
+            }
+            return audioBuf;
+          })
+          .catch(() => null);
+      }
+      return decodeSamplePromises[entry.midi];
+    }
+
+    async function ensureSamplesForMidis(ctx, midiList) {
+      const uniqueEntries = new Map();
+      (midiList || []).forEach((m) => {
+        const entry = findClosestSampleEntry(m);
+        uniqueEntries.set(entry.midi, entry);
+      });
+      if (uniqueEntries.size === 0) {
+        return;
+      }
+      await Promise.all(
+        Array.from(uniqueEntries.values()).map((entry) => loadPianoSampleBuffer(ctx, entry))
+      );
+    }
+
+    // 페이지가 열리면 자주 쓰이는 중앙 음역(C2~C6) 샘플 바이트를 미리 받아 두어 첫 재생을 즉시 시작
+    if (window.location.protocol !== 'file:') {
+      PIANO_SAMPLE_ENTRIES.forEach((entry) => {
+        if (entry.midi >= 36 && entry.midi <= 84) {
+          fetchRawPianoSample(entry);
+        }
+      });
+    }
+
+    function ensureAudioContext() {
+      const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtxClass) {
+        return null;
+      }
+      if (!audioCtx) {
+        audioCtx = new AudioCtxClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      // iOS Safari 등 모바일 브라우저에서 사용자 제스처 시점에 오디오 출력 확실히 활성화
+      if (!audioUnlocked && audioCtx) {
+        try {
+          const silentBuf = audioCtx.createBuffer(1, 1, 22050);
+          const src = audioCtx.createBufferSource();
+          src.buffer = silentBuf;
+          src.connect(audioCtx.destination);
+          src.start(0);
+          audioUnlocked = true;
+        } catch (_err) {
+          // 무시
+        }
+      }
+      return audioCtx;
+    }
+
+    function playErrorSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) {
+        return;
+      }
+      const now = ctx.currentTime + 0.01;
+      const tones = [
+        { freq: 523.25, start: 0.0, dur: 0.13 },
+        { freq: 392.00, start: 0.12, dur: 0.22 },
+      ];
+
+      tones.forEach((t) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(t.freq, now + t.start);
+
+        gain.gain.setValueAtTime(0.0001, now + t.start);
+        gain.gain.linearRampToValueAtTime(0.20, now + t.start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + t.start + t.dur);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + t.start);
+        osc.stop(now + t.start + t.dur + 0.02);
+      });
+    }
+
+    function showValidationAlert(message) {
+      setStatus('error', message);
+      playErrorSound();
+      window.setTimeout(() => {
+        window.alert(message);
+      }, 260);
+    }
+
+    function midiToFreq(midi) {
+      return 440.0 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function getSelectedHarmonyVoiceIds() {
+      return Object.entries(voiceCheckboxes)
+        .filter(([, cb]) => cb && cb.checked)
+        .map(([id]) => id);
+    }
+
+    function syncPlayStopButtons() {
+      const hasSong = Boolean(currentSong) && !isServerStopped;
+      const isHarmonyEx = hasSong && currentSong.mode === 'harmony_exercise';
+      const hasSelectedHarmony = hasSong && !isHarmonyEx && selectedOptionId > 0 && Boolean(harmonyOptionsMap[selectedOptionId]);
+      const hasAnyVoiceChecked = getSelectedHarmonyVoiceIds().length > 0;
+
+      playBtn.disabled = !hasSong || isHarmonyEx || isPlaying;
+      stopBtn.disabled = !isPlaying;
+      playWithHarmonyBtn.disabled = !hasSelectedHarmony || isPlaying;
+      stopHarmonyBtn.disabled = !isPlaying;
+      playHarmonyExBtn.disabled = !isHarmonyEx || !hasAnyVoiceChecked || isPlaying;
+      stopHarmonyExBtn.disabled = !isPlaying;
+    }
+
+    function stopPlayback(updateMessage = false) {
+      if (playbackFinishTimer !== null) {
+        window.clearTimeout(playbackFinishTimer);
+        playbackFinishTimer = null;
+      }
+      activeSources.forEach((item) => {
+        try {
+          if (item.gainNode && audioCtx) {
+            const now = audioCtx.currentTime;
+            item.gainNode.gain.cancelScheduledValues(now);
+            item.gainNode.gain.setTargetAtTime(0.0001, now, 0.018);
+          }
+          if (item.source) {
+            item.source.stop(audioCtx ? audioCtx.currentTime + 0.06 : 0);
+          }
+        } catch (_err) {
+          // 이미 종료된 소스 무시
+        }
+      });
+      activeSources = [];
+      isPlaying = false;
+      syncPlayStopButtons();
+
+      if (updateMessage && currentSong) {
+        setStatus('idle', `재생을 정지했습니다. (${currentSong.title})`);
+      }
+    }
+
+    // 샘플 로딩 실패 시 자동 폴백되는 합성 피아노 톤
+    function scheduleSynthPianoNote(ctx, masterGain, midi, startTime, durationSec, peakGain = 0.28, brightness = 6.5) {
+      const freq = midiToFreq(midi);
+      const release = 0.05;
+      const playDur = Math.max(0.045, durationSec - Math.min(0.028, durationSec * 0.12));
+
+      const noteFilter = ctx.createBiquadFilter();
+      noteFilter.type = 'lowpass';
+      noteFilter.frequency.setValueAtTime(Math.min(4200, freq * brightness), startTime);
+      noteFilter.frequency.exponentialRampToValueAtTime(
+        Math.max(420, freq * 1.9),
+        startTime + Math.min(playDur, 0.8)
+      );
+
+      const noteEnv = ctx.createGain();
+      const sustainGain = Math.max(0.03, peakGain * Math.exp(-playDur * 0.65));
+
+      noteEnv.gain.setValueAtTime(0.0001, startTime);
+      noteEnv.gain.linearRampToValueAtTime(peakGain, startTime + 0.010);
+      noteEnv.gain.exponentialRampToValueAtTime(sustainGain, startTime + playDur);
+      noteEnv.gain.exponentialRampToValueAtTime(0.0001, startTime + playDur + release);
+
+      noteFilter.connect(noteEnv);
+      noteEnv.connect(masterGain);
+
+      const harmonics = [
+        { type: 'triangle', mult: 1.0, vol: 0.72 },
+        { type: 'sine', mult: 2.0, vol: 0.22 },
+        { type: 'sine', mult: 3.0, vol: 0.07 },
+      ];
+
+      harmonics.forEach((h) => {
+        const osc = ctx.createOscillator();
+        const hGain = ctx.createGain();
+        osc.type = h.type;
+        osc.frequency.setValueAtTime(freq * h.mult, startTime);
+        hGain.gain.setValueAtTime(h.vol, startTime);
+        osc.connect(hGain);
+        hGain.connect(noteFilter);
+        osc.start(startTime);
+        osc.stop(startTime + playDur + release + 0.02);
+        activeSources.push({ source: osc, gainNode: noteEnv });
+      });
+    }
+
+    // 메트로놈 클릭음 생성 (마디 첫 박 강세 + 나머지 박 틱)
+    function scheduleMetronomeClick(ctx, masterGain, startTime, isDownbeat) {
+      const baseFreq = isDownbeat ? 1560 : 980;
+      const peakGain = isDownbeat ? 0.85 : 0.72;
+      const decaySec = isDownbeat ? 0.048 : 0.036;
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = isDownbeat ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(baseFreq * 1.12, startTime);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq, startTime + 0.012);
+
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.002);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + decaySec);
+
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(startTime);
+      osc.stop(startTime + decaySec + 0.015);
+      activeSources.push({ source: osc, gainNode: gain });
+
+      if (isDownbeat) {
+        const hiOsc = ctx.createOscillator();
+        const hiGain = ctx.createGain();
+        hiOsc.type = 'sine';
+        hiOsc.frequency.setValueAtTime(baseFreq * 2.0, startTime);
+
+        hiGain.gain.setValueAtTime(0.0001, startTime);
+        hiGain.gain.linearRampToValueAtTime(0.32, startTime + 0.0015);
+        hiGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.022);
+
+        hiOsc.connect(hiGain);
+        hiGain.connect(masterGain);
+        hiOsc.start(startTime);
+        hiOsc.stop(startTime + 0.03);
+        activeSources.push({ source: hiOsc, gainNode: hiGain });
+      }
+    }
+
+    // 어쿠스틱 그랜드 피아노 샘플 재생 (피치 시프트 + 댐퍼 릴리즈)
+    function schedulePianoNote(ctx, masterGain, midi, startTime, durationSec, sampleGain = 0.85, fallbackGain = 0.28, fallbackBrightness = 6.5) {
+      const entry = findClosestSampleEntry(midi);
+      const buffer = decodedSampleBuffers[entry.midi];
+      if (!buffer) {
+        scheduleSynthPianoNote(ctx, masterGain, midi, startTime, durationSec, fallbackGain, fallbackBrightness);
+        return;
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.playbackRate.value = Math.pow(2, (midi - entry.midi) / 12);
+
+      const release = 0.14;
+      const playDur = Math.max(0.05, durationSec - Math.min(0.02, durationSec * 0.08));
+
+      const noteEnv = ctx.createGain();
+      noteEnv.gain.setValueAtTime(0.0001, startTime);
+      noteEnv.gain.linearRampToValueAtTime(sampleGain, startTime + 0.004);
+      noteEnv.gain.setValueAtTime(sampleGain, startTime + playDur);
+      noteEnv.gain.exponentialRampToValueAtTime(0.0001, startTime + playDur + release);
+
+      src.connect(noteEnv);
+      noteEnv.connect(masterGain);
+
+      src.start(startTime);
+      src.stop(startTime + playDur + release + 0.03);
+      activeSources.push({ source: src, gainNode: noteEnv });
+    }
+
+    async function startPlayback({ withHarmony = false } = {}) {
+      if (!currentSong) {
+        return;
+      }
+      const harmonyOpt = withHarmony ? harmonyOptionsMap[selectedOptionId] : null;
+      if (withHarmony && !harmonyOpt) {
+        setStatus('error', '먼저 코드 반주 스타일을 선택해 주세요.');
+        return;
+      }
+
+      stopPlayback(false);
+
+      const ctx = ensureAudioContext();
+      if (!ctx) {
+        setStatus('error', '이 브라우저에서는 오디오 재생 기능을 사용할 수 없습니다.');
+        return;
+      }
+
+      const startBar = parseInt(startBarSelect.value, 10) || 1;
+      const targetBar = (currentSong.bars || []).find((b) => b.bar_number === startBar);
+      const offsetBeat = targetBar ? targetBar.start_beat : 0;
+      const secondsPerBeat = 60.0 / Number(currentSong.tempo.bpm);
+
+      const playableEvents = (currentSong.events || []).filter((ev) => ev.start_beat >= offsetBeat - 1e-6);
+      const playableChords = harmonyOpt
+        ? (harmonyOpt.chords || []).filter((ch) => ch.start_beat >= offsetBeat - 1e-6)
+        : [];
+
+      if (playableEvents.length === 0 && playableChords.length === 0) {
+        setStatus('idle', `${startBar}마디 이후에 연주할 음표가 없습니다.`);
+        return;
+      }
+
+      const neededMidis = [];
+      playableEvents.forEach((ev) => neededMidis.push(ev.midi));
+      playableChords.forEach((ch) => (ch.notes || []).forEach((n) => neededMidis.push(n.midi)));
+
+      isPlaying = true;
+      syncPlayStopButtons();
+      if (window.location.protocol !== 'file:') {
+        await ensureSamplesForMidis(ctx, neededMidis);
+      }
+
+      if (!isPlaying || !currentSong) {
+        return;
+      }
+
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-12, ctx.currentTime);
+      compressor.ratio.setValueAtTime(3.5, ctx.currentTime);
+      compressor.connect(ctx.destination);
+
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.92, ctx.currentTime);
+      masterGain.connect(compressor);
+
+      const baseTime = ctx.currentTime + 0.06;
+      let maxEndSec = 0;
+
+      // 오른손 멜로디 스케줄링
+      playableEvents.forEach((ev) => {
+        const relStart = Math.max(0, (ev.start_beat - offsetBeat) * secondsPerBeat);
+        const durSec = ev.duration_beats * secondsPerBeat;
+        schedulePianoNote(ctx, masterGain, ev.midi, baseTime + relStart, durSec, 0.85, 0.28, 6.5);
+        maxEndSec = Math.max(maxEndSec, relStart + durSec);
+      });
+
+      // 왼손 블록 코드 반주 스케줄링
+      playableChords.forEach((ch) => {
+        const relStart = Math.max(0, (ch.start_beat - offsetBeat) * secondsPerBeat);
+        const durSec = ch.duration_beats * secondsPerBeat;
+        const notes = ch.notes || [];
+        const perNoteSampleGain = notes.length >= 4 ? 0.42 : 0.48;
+        const perNoteFallbackGain = notes.length >= 4 ? 0.145 : 0.165;
+        notes.forEach((n) => {
+          schedulePianoNote(ctx, masterGain, n.midi, baseTime + relStart, durSec, perNoteSampleGain, perNoteFallbackGain, 5.2);
+        });
+        maxEndSec = Math.max(maxEndSec, relStart + durSec);
+      });
+
+      // 메트로놈 체크 시 지정된 박자표에 맞춰 클릭음 스케줄링
+      const useMetronome = metronomeCheckbox.checked;
+      if (useMetronome && currentSong.time_signature) {
+        const tsNum = Number(currentSong.time_signature.numerator) || 4;
+        const tsDen = Number(currentSong.time_signature.denominator) || 4;
+        const clickStepBeats = 4.0 / tsDen;
+        const barsToClick = (currentSong.bars || []).filter((b) => b.bar_number >= startBar);
+
+        barsToClick.forEach((bar) => {
+          const barStartBeat = Number(bar.start_beat) || 0;
+          for (let beatIdx = 0; beatIdx < tsNum; beatIdx += 1) {
+            const clickBeat = barStartBeat + beatIdx * clickStepBeats;
+            const relStart = Math.max(0, (clickBeat - offsetBeat) * secondsPerBeat);
+            scheduleMetronomeClick(ctx, masterGain, baseTime + relStart, beatIdx === 0);
+            maxEndSec = Math.max(maxEndSec, relStart + clickStepBeats * secondsPerBeat);
+          }
+        });
+      }
+
+      const startNoteText = startBar > 1 ? `${startBar}마디부터 ` : '';
+      const modeText = harmonyOpt ? `${harmonyOpt.name} 코드 반주와 함께 ` : '멜로디만 ';
+      const metroText = useMetronome ? '(메트로놈 켜짐) ' : '';
+      setStatus('running', `${currentSong.title}을(를) ${startNoteText}${modeText}${metroText}재생 중입니다...`);
+
+      playbackFinishTimer = window.setTimeout(() => {
+        stopPlayback(false);
+        setStatus('done', `재생이 완료되었습니다. (${currentSong.title})`);
+      }, Math.ceil((maxEndSec + 0.30) * 1000));
+    }
+
+    async function startHarmonyExercisePlayback() {
+      if (!currentSong || currentSong.mode !== 'harmony_exercise') {
+        return;
+      }
+
+      const selectedIds = getSelectedHarmonyVoiceIds();
+      if (selectedIds.length === 0) {
+        setStatus('error', '재생할 성부를 하나 이상 선택해 주세요.');
+        return;
+      }
+
+      stopPlayback(false);
+
+      const ctx = ensureAudioContext();
+      if (!ctx) {
+        setStatus('error', '이 브라우저에서는 오디오 재생 기능을 사용할 수 없습니다.');
+        return;
+      }
+
+      const selectedVoices = (currentSong.voices || []).filter((v) => selectedIds.includes(v.id));
+      const allSelectedEvents = [];
+      selectedVoices.forEach((v) => {
+        (v.events || []).forEach((ev) => {
+          allSelectedEvents.push({ ...ev, voice_id: v.id });
+        });
+      });
+
+      if (allSelectedEvents.length === 0) {
+        setStatus('idle', '선택한 성부에 연주할 음표가 없습니다.');
+        return;
+      }
+
+      const neededMidis = allSelectedEvents.map((ev) => ev.midi);
+
+      isPlaying = true;
+      syncPlayStopButtons();
+      if (window.location.protocol !== 'file:') {
+        await ensureSamplesForMidis(ctx, neededMidis);
+      }
+
+      if (!isPlaying || !currentSong) {
+        return;
+      }
+
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-12, ctx.currentTime);
+      compressor.ratio.setValueAtTime(3.5, ctx.currentTime);
+      compressor.connect(ctx.destination);
+
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.92, ctx.currentTime);
+      masterGain.connect(compressor);
+
+      const secondsPerBeat = 60.0 / Number(currentSong.tempo.bpm);
+      const baseTime = ctx.currentTime + 0.06;
+      const voiceCount = selectedVoices.length;
+
+      // 외성(소프라노·베이스) 100%, 내성(알토·테너) 90% 비율 적용
+      const baseSampleGain = voiceCount === 1 ? 0.82 : (voiceCount === 2 ? 0.66 : (voiceCount === 3 ? 0.58 : 0.52));
+      const baseFallbackGain = voiceCount === 1 ? 0.26 : (voiceCount === 2 ? 0.22 : (voiceCount === 3 ? 0.19 : 0.17));
+      const voiceGainRatio = {
+        soprano: 1.00,
+        alto: 0.90,
+        tenor: 0.90,
+        bass: 1.00,
+      };
+
+      let maxEndSec = 0;
+      allSelectedEvents.forEach((ev) => {
+        const relStart = Math.max(0, ev.start_beat * secondsPerBeat);
+        const durSec = ev.duration_beats * secondsPerBeat;
+        const ratio = voiceCount >= 2 ? (voiceGainRatio[ev.voice_id] || 1.0) : 1.0;
+        schedulePianoNote(
+          ctx,
+          masterGain,
+          ev.midi,
+          baseTime + relStart,
+          durSec,
+          baseSampleGain * ratio,
+          baseFallbackGain * ratio,
+          5.8
+        );
+        maxEndSec = Math.max(maxEndSec, relStart + durSec);
+      });
+
+      const voiceSummary = selectedVoices.length === 4
+        ? '4성부 전체'
+        : selectedVoices.map((v) => v.label).join(', ');
+      setStatus('running', `${currentSong.title} (${voiceSummary})을(를) 재생 중입니다...`);
+
+      playbackFinishTimer = window.setTimeout(() => {
+        stopPlayback(false);
+        setStatus('done', `재생이 완료되었습니다. (${currentSong.title} · ${voiceSummary})`);
+      }, Math.ceil((maxEndSec + 0.30) * 1000));
+    }
+
+    function setStatus(state, message) {
+      statusBox.className = `status-box ${state}`;
+      statusBox.textContent = message;
+    }
+
+    function resetHarmonyUI() {
+      harmonyOptionsMap = {};
+      selectedOptionId = 0;
+      harmonyResultsSection.hidden = true;
+      selectedHarmonyDesc.textContent = '';
+      selectedHarmonyDesc.hidden = true;
+      chordSummaryPre.textContent = '';
+      chordSummaryPre.hidden = true;
+      saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
+      syncPlayStopButtons();
+      syncCheckedCardStyles();
+    }
+
+    function updateSelectedHarmonyDisplay() {
+      const opt = harmonyOptionsMap[selectedOptionId];
+      if (!opt) {
+        selectedHarmonyDesc.textContent = '반주를 포함하지 않고 멜로디 단독으로 듣거나 저장합니다.';
+        selectedHarmonyDesc.hidden = false;
+        chordSummaryPre.textContent = '';
+        chordSummaryPre.hidden = true;
+        saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
+      } else {
+        if (opt.description) {
+          selectedHarmonyDesc.textContent = opt.description;
+          selectedHarmonyDesc.hidden = false;
+        } else {
+          selectedHarmonyDesc.textContent = '';
+          selectedHarmonyDesc.hidden = true;
+        }
+        chordSummaryPre.textContent = opt.summary_text;
+        chordSummaryPre.hidden = false;
+        saveTargetHint.textContent = `현재 저장 대상: ${opt.name} 코드 반주 포함 (피아노 대보표 + 코드 심벌)`;
+      }
+      syncPlayStopButtons();
+      syncCheckedCardStyles();
+    }
+
+    function clearLoadedSong() {
+      stopPlayback(false);
+      currentSong = null;
+      melodyFileInput.value = '';
+      fileBox.classList.remove('has-file');
+      fileNameDisplay.textContent = "첨부된 파일 없음 ('텍스트 파일 첨부하기' 버튼을 눌러주세요)";
+      harmonyLengthWarning.textContent = '';
+      harmonyLengthWarning.hidden = true;
+      melodyMetaList.hidden = false;
+      harmonyMetaList.hidden = true;
+      melodyOnlyControls.hidden = false;
+      harmonyExerciseControls.hidden = true;
+      resetHarmonyUI();
+      playerSection.hidden = true;
+    }
+
+    function populateStartBarOptions(totalBars) {
+      startBarSelect.innerHTML = '';
+      for (let i = 1; i <= totalBars; i += 1) {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = i === 1 ? '1마디 (처음부터)' : `${i}마디부터`;
+        startBarSelect.appendChild(opt);
+      }
+    }
+
+    function sanitizeFilename(name) {
+      const cleaned = String(name || '피아고_멜로디')
+        .normalize('NFC')
+        .replace(/[\\/:*?"<>|\r\n\t]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .replace(/^[ .]+|[ .]+$/g, '');
+      return cleaned || '피아고_멜로디';
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+      }
+      return window.btoa(binary);
+    }
+
+    function triggerBrowserDownload(bytes, filename, mimeType) {
+      const blob = new Blob([bytes], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    // 로컬 Mac 서버 모드 자동 감지 (GitHub Pages 등 웹 접속 시에는 자동 비활성화)
+    function sendHeartbeat() {
+      if (!isLocalServerMode || isServerStopped) {
+        return;
+      }
+      fetch(`${localApiBase}/heartbeat`, { method: 'POST', keepalive: true }).catch(() => {});
+    }
+
+    function sendClosingBeacon() {
+      if (!isLocalServerMode || isServerStopped) {
+        return;
+      }
+      const url = `${localApiBase}/closing`;
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(url, '');
+      } else {
+        fetch(url, { method: 'POST', keepalive: true }).catch(() => {});
+      }
+    }
+
+    async function initLocalModeIfAvailable() {
+      if (!isLocalHost || localApiBase === null) {
+        return;
+      }
+      try {
+        const res = await fetch(`${localApiBase}/health`, { method: 'GET' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.status === 'ok') {
+          isLocalServerMode = true;
+          shutdownBtn.hidden = false;
+          sendHeartbeat();
+          heartbeatTimer = window.setInterval(sendHeartbeat, 10000);
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              sendHeartbeat();
+            }
+          });
+          window.addEventListener('pagehide', sendClosingBeacon);
+          window.addEventListener('beforeunload', sendClosingBeacon);
+        }
+      } catch (_err) {
+        isLocalServerMode = false;
+      }
+    }
+
+    initLocalModeIfAvailable();
+
+    // 마우스 클릭 시 체크상자·라디오버튼·콤보상자 옆 텍스트를 눌러도 자연스럽게 동작하도록 보조 처리
+    document.addEventListener('click', (event) => {
+      const optionRow = event.target.closest('.check-option, .radio-option');
+      if (optionRow) {
+        const control = optionRow.querySelector('input[type="checkbox"], input[type="radio"]');
+        if (control && !control.disabled && event.target !== control) {
+          control.click();
+          control.focus();
+        }
+        return;
+      }
+      const selectRow = event.target.closest('.option-row');
+      if (selectRow) {
+        const selectEl = selectRow.querySelector('select');
+        if (selectEl && !selectEl.disabled && event.target !== selectEl) {
+          selectEl.focus();
+        }
+      }
+    });
+
+    // 체크상자 시각적 강조 상태 동기화
+    [metronomeCheckbox, useCadenceCheckbox].forEach((cb) => {
+      if (cb) {
+        cb.addEventListener('change', syncCheckedCardStyles);
+      }
+    });
+
+    // 체크상자 자동 연동: 논다이아토닉 선택 시 부3화음 자동 선택
+    useNondiatonicCheckbox.addEventListener('change', () => {
+      if (useNondiatonicCheckbox.checked && !useSecondaryCheckbox.checked) {
+        useSecondaryCheckbox.checked = true;
+        setStatus('idle', '논다이아토닉 코드 포함을 선택하여 부3화음도 함께 선택되었습니다.');
+      }
+      syncCheckedCardStyles();
+    });
+
+    useSecondaryCheckbox.addEventListener('change', () => {
+      if (!useSecondaryCheckbox.checked && useNondiatonicCheckbox.checked) {
+        useNondiatonicCheckbox.checked = false;
+        setStatus('idle', '부3화음 포함을 해제하여 논다이아토닉 코드도 함께 해제되었습니다.');
+      }
+      syncCheckedCardStyles();
+    });
+
+    // 코드 반주 라디오 선택 변경
+    harmonyRadios.forEach((radio) => {
+      radio.addEventListener('change', () => {
+        if (!radio.checked) {
+          return;
+        }
+        stopPlayback(false);
+        selectedOptionId = parseInt(radio.value, 10) || 0;
+        updateSelectedHarmonyDisplay();
+        const opt = harmonyOptionsMap[selectedOptionId];
+        if (opt) {
+          setStatus('idle', `${opt.name}을 선택했습니다. '선택한 반주와 함께 듣기'로 확인해 보세요.`);
+        } else {
+          setStatus('idle', '반주 없이 멜로디만 사용하도록 전환했습니다.');
+        }
+      });
+    });
+
+    attachBtn.addEventListener('click', () => {
+      ensureAudioContext();
+      melodyFileInput.value = '';
+      melodyFileInput.click();
+    });
+
+    melodyFileInput.addEventListener('change', async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) {
+        return;
+      }
+
+      ensureAudioContext();
+      stopPlayback(false);
+
+      const normalizedName = file.name.normalize('NFC');
+      if (!normalizedName.toLowerCase().endsWith('.txt')) {
+        clearLoadedSong();
+        showValidationAlert('텍스트 파일(.txt)만 첨부할 수 있습니다. .txt 파일을 선택해 주세요.');
+        return;
+      }
+
+      if (file.size === 0) {
+        clearLoadedSong();
+        showValidationAlert('파일 내용이 비어 있습니다. 기본 곡 정보와 멜로디를 입력해 주세요.');
+        return;
+      }
+
+      if (file.size > MAX_TEXT_FILE_BYTES) {
+        clearLoadedSong();
+        showValidationAlert('텍스트 파일 용량이 너무 큽니다. 2MB 이하의 텍스트 파일을 첨부해 주세요.');
+        return;
+      }
+
+      attachBtn.disabled = true;
+      playerSection.hidden = true;
+      resetHarmonyUI();
+      setStatus('running', `멜로디 표기 규칙을 검토하는 중입니다... (${normalizedName})`);
+
+      try {
+        const arrBuf = await file.arrayBuffer();
+        const text = window.PiagoParser.decodeTextBytes(new Uint8Array(arrBuf));
+        const songData = window.PiagoParser.parseMelodyText(text);
+
+        currentSong = songData;
+        fileBox.classList.add('has-file');
+        fileNameDisplay.textContent = normalizedName;
+        songTitleHeading.textContent = currentSong.title;
+
+        if (currentSong.mode === 'harmony_exercise') {
+          melodyMetaList.hidden = true;
+          harmonyMetaList.hidden = false;
+          melodyOnlyControls.hidden = true;
+          harmonyExerciseControls.hidden = false;
+
+          metaHarmonyTempo.textContent = currentSong.tempo.display_name;
+          metaHarmonyLength.textContent = `${currentSong.total_beats_text} (약 ${currentSong.total_seconds}초)`;
+          metaHarmonyNotes.textContent = `총 ${currentSong.total_notes}음`;
+
+          (currentSong.voices || []).forEach((v) => {
+            const voiceText = `${v.label} (${v.note_count}음 · ${v.total_beats_text})`;
+            if (voiceCheckboxes[v.id]) {
+              voiceCheckboxes[v.id].checked = true;
+              voiceCheckboxes[v.id].setAttribute('aria-label', voiceText);
+            }
+            if (voiceLabels[v.id]) {
+              voiceLabels[v.id].textContent = voiceText;
+            }
+          });
+
+          if (currentSong.length_mismatch && currentSong.length_warning) {
+            harmonyLengthWarning.textContent = currentSong.length_warning;
+            harmonyLengthWarning.hidden = false;
+          } else {
+            harmonyLengthWarning.textContent = '';
+            harmonyLengthWarning.hidden = true;
+          }
+
+          saveTargetHint.textContent = '현재 저장 대상: 4성부 화성풀이 (피아노 대보표 악보 · 4트랙 미디)';
+          playerSection.hidden = false;
+          syncPlayStopButtons();
+          syncCheckedCardStyles();
+
+          const baseDoneMsg = `화성풀이 검토 완료 (${currentSong.title} · 4성부 · ${currentSong.tempo.label} · ${currentSong.total_beats_text}) - 재생할 성부를 선택해 화음을 들어보세요.`;
+          setStatus(
+            'done',
+            currentSong.length_mismatch && currentSong.length_warning
+              ? `${baseDoneMsg} ${currentSong.length_warning}`
+              : baseDoneMsg
+          );
+        } else {
+          melodyMetaList.hidden = false;
+          harmonyMetaList.hidden = true;
+          melodyOnlyControls.hidden = false;
+          harmonyExerciseControls.hidden = true;
+          harmonyLengthWarning.textContent = '';
+          harmonyLengthWarning.hidden = true;
+
+          metaKey.textContent = currentSong.key.display_name;
+          metaTimeSig.textContent = currentSong.time_signature.display_name;
+          metaTempo.textContent = currentSong.tempo.display_name;
+          metaBars.textContent = `총 ${currentSong.total_bars}마디 (${currentSong.total_notes}음)`;
+
+          populateStartBarOptions(currentSong.total_bars);
+          saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
+          playerSection.hidden = false;
+          syncPlayStopButtons();
+          syncCheckedCardStyles();
+
+          setStatus(
+            'done',
+            `검토 완료 (${currentSong.title} · ${currentSong.key.korean_name} · ${currentSong.time_signature.korean_label} · ${currentSong.tempo.label} · 총 ${currentSong.total_bars}마디) - 멜로디를 들어보거나 아래에서 코드 반주를 만들어 보세요.`
+          );
+        }
+      } catch (err) {
+        clearLoadedSong();
+        if (err && err.name === 'MelodyValidationError') {
+          showValidationAlert(err.message);
+        } else {
+          console.error(err);
+          showValidationAlert(`오류가 발생했습니다: ${err.message || err}`);
+        }
+      } finally {
+        if (!isServerStopped) {
+          attachBtn.disabled = false;
+        }
+      }
+    });
+
+    // 코드 반주 3가지 스타일 생성 (브라우저 직접 계산)
+    harmonizeBtn.addEventListener('click', () => {
+      if (!currentSong || currentSong.mode === 'harmony_exercise') {
+        return;
+      }
+      ensureAudioContext();
+      stopPlayback(false);
+
+      harmonizeBtn.disabled = true;
+      setStatus('running', '멜로디에 어울리는 코드 반주 3가지 스타일을 생성하는 중입니다...');
+
+      try {
+        const result = window.PiagoHarmonizer.generateHarmonyOptions(currentSong, {
+          use_secondary: useSecondaryCheckbox.checked,
+          use_nondiatonic: useNondiatonicCheckbox.checked,
+          max_chords_per_bar: parseInt(maxChordsSelect.value, 10) || 2,
+          use_cadence: useCadenceCheckbox.checked,
+        });
+
+        harmonyOptionsMap = {};
+        (result.options || []).forEach((opt) => {
+          harmonyOptionsMap[opt.option_id] = opt;
+          if (harmonyLabels[opt.option_id]) {
+            harmonyLabels[opt.option_id].textContent = opt.name;
+          }
+          const radioEl = document.getElementById(`harmonyOpt${opt.option_id}`);
+          if (radioEl) {
+            radioEl.setAttribute('aria-label', opt.name);
+          }
+        });
+
+        selectedOptionId = 1;
+        document.getElementById('harmonyOpt1').checked = true;
+        harmonyResultsSection.hidden = false;
+        updateSelectedHarmonyDisplay();
+
+        const scopeText = result.settings.use_nondiatonic
+          ? '주3화음·부3화음·논다이아토닉'
+          : (result.settings.use_secondary ? '주3화음·부3화음' : '주3화음');
+        const cadenceText = result.settings.use_cadence ? '종지 적용' : '종지 미적용';
+
+        setStatus(
+          'done',
+          `코드 반주 3가지 스타일 생성 완료 (${scopeText} · 마디당 최대 ${result.settings.max_chords_per_bar}개 · ${cadenceText}) - 아래에서 1번~3번 스타일을 선택해 들어보세요.`
+        );
+      } catch (err) {
+        console.error(err);
+        showValidationAlert(`코드 반주 생성 오류: ${err.message || err}`);
+      } finally {
+        if (!isServerStopped) {
+          harmonizeBtn.disabled = false;
+        }
+      }
+    });
+
+    playBtn.addEventListener('click', () => {
+      startPlayback({ withHarmony: false });
+    });
+
+    playWithHarmonyBtn.addEventListener('click', () => {
+      startPlayback({ withHarmony: true });
+    });
+
+    playHarmonyExBtn.addEventListener('click', () => {
+      startHarmonyExercisePlayback();
+    });
+
+    stopBtn.addEventListener('click', () => {
+      stopPlayback(true);
+    });
+
+    stopHarmonyBtn.addEventListener('click', () => {
+      stopPlayback(true);
+    });
+
+    stopHarmonyExBtn.addEventListener('click', () => {
+      stopPlayback(true);
+    });
+
+    Object.values(voiceCheckboxes).forEach((cb) => {
+      if (!cb) {
+        return;
+      }
+      cb.addEventListener('change', () => {
+        if (isPlaying) {
+          stopPlayback(false);
+        }
+        syncPlayStopButtons();
+        syncCheckedCardStyles();
+        const selectedIds = getSelectedHarmonyVoiceIds();
+        if (selectedIds.length === 0) {
+          setStatus('idle', '재생할 성부를 하나 이상 선택해 주세요.');
+        } else if (currentSong && currentSong.mode === 'harmony_exercise') {
+          const names = (currentSong.voices || [])
+            .filter((v) => selectedIds.includes(v.id))
+            .map((v) => v.label)
+            .join(', ');
+          setStatus('idle', `재생 성부 선택: ${names}`);
+        }
+      });
+    });
+
+    async function saveOutputFile(kind) {
+      if (!currentSong) {
+        return;
+      }
+      downloadMusicXmlBtn.disabled = true;
+      downloadMidiBtn.disabled = true;
+
+      const isXml = kind === 'musicxml';
+      const formatLabel = isXml ? '시벨리우스 악보(.musicxml)' : '미디(.mid)';
+      const harmonyOpt = (currentSong.mode !== 'harmony_exercise' && selectedOptionId > 0)
+        ? (harmonyOptionsMap[selectedOptionId] || null)
+        : null;
+      const safeTitle = sanitizeFilename(currentSong.title);
+      const suffix = harmonyOpt ? `_코드반주_${harmonyOpt.option_id}번스타일` : '';
+      const ext = isXml ? 'musicxml' : 'mid';
+      const outputFilename = `${safeTitle}${suffix}.${ext}`;
+      const mimeType = isXml ? 'application/vnd.recordare.musicxml+xml' : 'audio/midi';
+
+      setStatus('running', `${formatLabel} 파일을 준비하는 중입니다...`);
+
+      try {
+        const bytes = isXml
+          ? window.PiagoMusicXml.buildMusicXmlBytes(currentSong, harmonyOpt)
+          : window.PiagoMidi.buildMidiBytes(currentSong, harmonyOpt);
+
+        if (isLocalServerMode && !isServerStopped) {
+          const response = await fetch(`${localApiBase}/save-local-file`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              filename: outputFilename,
+              content_base64: bytesToBase64(bytes),
+            }),
+          });
+          const data = await response.json();
+          if (!response.ok || !data.success) {
+            throw new Error(data.error || '파일 저장 중 오류가 발생했습니다.');
+          }
+          setStatus('done', `${formatLabel} 저장 완료 ('save files' 폴더 / ${data.filename})`);
+        } else {
+          triggerBrowserDownload(bytes, outputFilename, mimeType);
+          setStatus('done', `${formatLabel} 다운로드 시작 (${outputFilename})`);
+        }
+      } catch (err) {
+        console.error(err);
+        showValidationAlert(`저장 오류: ${err.message || err}`);
+      } finally {
+        if (!isServerStopped) {
+          downloadMusicXmlBtn.disabled = false;
+          downloadMidiBtn.disabled = false;
+        }
+      }
+    }
+
+    downloadMusicXmlBtn.addEventListener('click', () => {
+      saveOutputFile('musicxml');
+    });
+
+    downloadMidiBtn.addEventListener('click', () => {
+      saveOutputFile('midi');
+    });
+
+    shutdownBtn.addEventListener('click', async () => {
+      stopPlayback(false);
+      isServerStopped = true;
+      if (heartbeatTimer !== null) {
+        window.clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+
+      attachBtn.disabled = true;
+      playBtn.disabled = true;
+      stopBtn.disabled = true;
+      playWithHarmonyBtn.disabled = true;
+      stopHarmonyBtn.disabled = true;
+      playHarmonyExBtn.disabled = true;
+      stopHarmonyExBtn.disabled = true;
+      harmonizeBtn.disabled = true;
+      downloadMusicXmlBtn.disabled = true;
+      downloadMidiBtn.disabled = true;
+      startBarSelect.disabled = true;
+      metronomeCheckbox.disabled = true;
+      maxChordsSelect.disabled = true;
+      useSecondaryCheckbox.disabled = true;
+      useNondiatonicCheckbox.disabled = true;
+      useCadenceCheckbox.disabled = true;
+      harmonyRadios.forEach((r) => { r.disabled = true; });
+      Object.values(voiceCheckboxes).forEach((cb) => { if (cb) cb.disabled = true; });
+      shutdownBtn.disabled = true;
+
+      try {
+        await fetch(`${localApiBase}/shutdown`, { method: 'POST' });
+      } catch (_err) {
+        // 이미 종료된 경우 무시
+      }
+      setStatus('idle', '피아고 서버가 종료되었습니다. 이제 브라우저 창을 닫으셔도 됩니다.');
+    });
+
+    syncCheckedCardStyles();
+  </script>
+</body>
+</html>

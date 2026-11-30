@@ -1,0 +1,18 @@
+# macOS / Python 로컬 개발 전용 파일 (GitHub Pages 공개 저장소 제외 대상)
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+error.log
+backup/
+save files/
+피아고.app/
+관련 문서들/
+sample/
+app.py
+parser.py
+harmonizer.py
+midi_builder.py
+musicxml_builder.py
+개발노트.txt
+깃허브 가입 및 초기 설정 안내서.txt
