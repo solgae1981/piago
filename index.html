@@ -942,21 +942,16 @@
             <span aria-hidden="true">💾</span> 미디(.mid) 저장
           </button>
           <button type="button" id="downloadChordTextBtn" class="btn-chord-text" hidden>
-            <span aria-hidden="true">📝</span> 코드 진행 풀이 텍스트 저장하기
+            <span aria-hidden="true">📝</span> 코드 진행 풀이 텍스트 저장
           </button>
         </div>
       </div>
     </div>
 
-    <!-- 로컬 Mac 실행 시에만 표시되는 프로그램 종료 버튼 -->
-    <button type="button" id="shutdownBtn" class="btn-shutdown" hidden>
-      피아고 프로그램 종료
-    </button>
-
     <!-- 하단 프로그램 정보·문의 및 피아노 음원 출처 -->
     <footer class="site-footer">
       <p class="footer-about">
-        <strong>피아고 (Piago)</strong> — 텍스트로 작성한 멜로디와 4성부 화성풀이를 피아노로 들어보고, 코드 반주와 악보(.musicxml)·미디(.mid)로 저장하는 웹 프로그램입니다.
+        <strong>피아고 (Piago)</strong>
       </p>
       <p>
         본 프로그램은 '솔개의 공방'에서 제작했습니다. 교육 및 학습 목적으로 자유로운 사용이 가능합니다.
@@ -976,6 +971,11 @@
         <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>
       </p>
     </footer>
+
+    <!-- 로컬 Mac 실행 시에만 표시되는 프로그램 종료 버튼 -->
+    <button type="button" id="shutdownBtn" class="btn-shutdown" hidden>
+      피아고 프로그램 종료
+    </button>
   </main>
 
   <!-- 브라우저 내장 핵심 음악 엔진 (GitHub Pages 및 로컬 공용) -->
@@ -1676,6 +1676,7 @@
       chordSummaryPre.hidden = true;
       downloadChordTextBtn.hidden = true;
       saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
+      saveTargetHint.hidden = false;
       syncPlayStopButtons();
       syncCheckedCardStyles();
     }
@@ -1689,6 +1690,7 @@
         chordSummaryPre.hidden = true;
         downloadChordTextBtn.hidden = true;
         saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
+        saveTargetHint.hidden = false;
       } else {
         if (opt.description) {
           selectedHarmonyDesc.textContent = opt.description;
@@ -1700,7 +1702,8 @@
         chordSummaryPre.textContent = opt.summary_text;
         chordSummaryPre.hidden = false;
         downloadChordTextBtn.hidden = false;
-        saveTargetHint.textContent = `현재 저장 대상: ${opt.name} 코드 반주 포함 (피아노 대보표 + 코드 심벌)`;
+        saveTargetHint.textContent = '';
+        saveTargetHint.hidden = true;
       }
       syncPlayStopButtons();
       syncCheckedCardStyles();
@@ -1956,7 +1959,8 @@
             harmonyLengthWarning.hidden = true;
           }
 
-          saveTargetHint.textContent = '현재 저장 대상: 4성부 화성풀이 (피아노 대보표 악보 · 4트랙 미디)';
+          saveTargetHint.textContent = '';
+          saveTargetHint.hidden = true;
           playerSection.hidden = false;
           syncPlayStopButtons();
           syncCheckedCardStyles();
@@ -1985,6 +1989,7 @@
 
           populateStartBarOptions(currentSong.total_bars, Boolean(currentSong.has_pickup));
           saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
+          saveTargetHint.hidden = false;
           playerSection.hidden = false;
           syncPlayStopButtons();
           syncCheckedCardStyles();
