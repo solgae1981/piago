@@ -58,6 +58,18 @@
       return this.n * other.d > other.n * this.d;
     }
 
+    lt(other) {
+      return this.n * other.d < other.n * this.d;
+    }
+
+    gte(other) {
+      return this.n * other.d >= other.n * this.d;
+    }
+
+    lte(other) {
+      return this.n * other.d <= other.n * this.d;
+    }
+
     isInteger() {
       return this.d === 1;
     }
@@ -1003,8 +1015,11 @@
     let prevMidi = null;
     let activeNoteEvent = null;
     let cursorBeat = new Frac(0, 1);
+    let hasPickup = false;
+    let pickupBeatsFrac = null;
+    const totalMelodyBars = melodyLines.length;
 
-    for (let idx = 0; idx < melodyLines.length; idx += 1) {
+    for (let idx = 0; idx < totalMelodyBars; idx += 1) {
       const barNum = idx + 1;
       const [lineNo, rawLine] = melodyLines[idx];
       const [tokens, tokErr] = parseBarTokens(rawLine, barNum);
@@ -1133,8 +1148,28 @@
         cursorBeat = cursorBeat.add(dur);
       }
 
+      let isPickupBar = false;
+      let isPickupComplementBar = false;
       if (!barErrorAdded && !barTotalBeats.eq(expectedBarBeats)) {
-        errors.push(`${barNum}마디에서 박자 합산이 맞지 않습니다.`);
+        if (
+          barNum === 1
+          && totalMelodyBars >= 2
+          && barTotalBeats.n > 0
+          && barTotalBeats.lt(expectedBarBeats)
+        ) {
+          isPickupBar = true;
+          hasPickup = true;
+          pickupBeatsFrac = barTotalBeats;
+        } else if (
+          hasPickup
+          && barNum === totalMelodyBars
+          && pickupBeatsFrac !== null
+          && barTotalBeats.eq(expectedBarBeats.sub(pickupBeatsFrac))
+        ) {
+          isPickupComplementBar = true;
+        } else {
+          errors.push(`${barNum}마디에서 박자 합산이 맞지 않습니다.`);
+        }
       }
 
       barsData.push({
@@ -1142,6 +1177,8 @@
         line_number: lineNo,
         start_beat: barStartBeat.toNumber(),
         duration_beats: barTotalBeats.toNumber(),
+        is_pickup: isPickupBar,
+        is_pickup_complement: isPickupComplementBar,
         items: barItems,
       });
     }
@@ -1188,6 +1225,8 @@
       total_notes: serializableEvents.length,
       total_beats: totalBeats,
       total_seconds: roundTo(totalSeconds, 2),
+      has_pickup: hasPickup,
+      pickup_beats: pickupBeatsFrac ? pickupBeatsFrac.toNumber() : 0,
       bars: barsData,
       events: serializableEvents,
     };

@@ -186,11 +186,27 @@
     chordEvents.push([0, 0, metaEvent(0x03, textEncoder.encode('Accompaniment'))]);
     chordEvents.push([0, 1, [0xC1, 0x00]]);
 
+    const coalescedChords = [];
     for (const ch of harmonyOption.chords) {
+      const prev = coalescedChords[coalescedChords.length - 1];
+      if (prev && prev.tied_to_next && ch.tied_from_prev) {
+        prev.duration_beats += Number(ch.duration_beats);
+        prev.tied_to_next = Boolean(ch.tied_to_next);
+      } else {
+        coalescedChords.push({
+          start_beat: Number(ch.start_beat),
+          duration_beats: Number(ch.duration_beats),
+          tied_to_next: Boolean(ch.tied_to_next),
+          notes: ch.notes || [],
+        });
+      }
+    }
+
+    for (const ch of coalescedChords) {
       const startTick = Math.round(ch.start_beat * TICKS_PER_QUARTER);
       const durTicks = Math.max(1, Math.round(ch.duration_beats * TICKS_PER_QUARTER));
       const endTick = startTick + Math.max(1, durTicks - 12);
-      for (const n of ch.notes || []) {
+      for (const n of ch.notes) {
         const midiNote = Math.max(0, Math.min(127, parseInt(n.midi, 10)));
         chordEvents.push([startTick, 20, [0x91, midiNote, chordVelocity]]);
         chordEvents.push([endTick, 10, [0x81, midiNote, 0]]);

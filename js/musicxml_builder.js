@@ -161,7 +161,7 @@
     return parts;
   }
 
-  function appendHarmonySymbol(measureEl, chord) {
+  function appendHarmonySymbol(measureEl, chord, offsetDivs = 0) {
     const harm = add(measureEl, 'harmony', { placement: 'above' });
     const rootEl = add(harm, 'root');
     add(rootEl, 'root-step', null, chord.root_step);
@@ -176,6 +176,9 @@
     };
     const xmlKind = chord.xml_kind;
     add(harm, 'kind', { text: kindTextMap[xmlKind] || '' }, xmlKind);
+    if (offsetDivs > 0) {
+      add(harm, 'offset', null, String(offsetDivs));
+    }
     add(harm, 'staff', null, '1');
   }
 
@@ -518,7 +521,11 @@
     for (let bIdx = 0; bIdx < bars.length; bIdx += 1) {
       const bar = bars[bIdx];
       const barNum = parseInt(bar.bar_number, 10);
-      const measureEl = add(partEl, 'measure', { number: String(barNum) });
+      const measureAttrs = { number: String(barNum) };
+      if (bIdx === 0 && bar.is_pickup) {
+        measureAttrs.implicit = 'yes';
+      }
+      const measureEl = add(partEl, 'measure', measureAttrs);
 
       if (bIdx === 0) {
         const attrs = add(measureEl, 'attributes');
@@ -556,10 +563,11 @@
       }
 
       const barChords = hasHarmony ? (chordsByBar[barNum] || []) : [];
+      const barStartBeat = Number(bar.start_beat);
       const chordOffsetMap = {};
       if (barChords.length > 0) {
-        const barStartBeat = Number(bar.start_beat);
         for (const ch of barChords) {
+          if (ch.tied_from_prev) continue;
           const relDivs = Math.round((Number(ch.start_beat) - barStartBeat) * MUSICXML_DIVISIONS);
           if (!chordOffsetMap[relDivs]) chordOffsetMap[relDivs] = [];
           chordOffsetMap[relDivs].push(ch);
@@ -573,12 +581,14 @@
 
       for (let iIdx = 0; iIdx < bar.items.length; iIdx += 1) {
         const item = bar.items[iIdx];
+        const divs = parseInt(item.duration_divs, 10);
 
-        if (barChords.length > 0) {
+        if (sortedOffsets.length > 0) {
           for (const off of sortedOffsets) {
-            if (!emittedOffsets.has(off) && off <= curDivs) {
+            if (!emittedOffsets.has(off) && off < curDivs + divs) {
+              const offsetDivs = Math.max(0, off - curDivs);
               for (const ch of chordOffsetMap[off]) {
-                appendHarmonySymbol(measureEl, ch);
+                appendHarmonySymbol(measureEl, ch, offsetDivs);
               }
               emittedOffsets.add(off);
             }
@@ -587,7 +597,6 @@
 
         const noteEl = add(measureEl, 'note');
         const kind = item.kind;
-        const divs = parseInt(item.duration_divs, 10);
         const baseType = item.base_type;
         const dotted = Boolean(item.dotted);
 
@@ -649,13 +658,29 @@
         let lhDivsWritten = 0;
 
         for (const ch of barChords) {
+          const chRelDivs = Math.round((Number(ch.start_beat) - barStartBeat) * MUSICXML_DIVISIONS);
+          if (chRelDivs > lhDivsWritten) {
+            const gapDivs = chRelDivs - lhDivsWritten;
+            for (const [rDivs, rType, rDotted] of splitDivsToNotations(gapDivs)) {
+              const rEl = add(measureEl, 'note');
+              add(rEl, 'rest');
+              add(rEl, 'duration', null, String(rDivs));
+              add(rEl, 'voice', null, '2');
+              add(rEl, 'type', null, rType);
+              if (rDotted) add(rEl, 'dot');
+              add(rEl, 'staff', null, '2');
+            }
+            lhDivsWritten = chRelDivs;
+          }
+
           const chDivs = parseInt(ch.duration_divs, 10);
           const subParts = splitDivsToNotations(chDivs);
 
           for (let pIdx = 0; pIdx < subParts.length; pIdx += 1) {
             const [pDivs, pType, pDotted] = subParts[pIdx];
-            const isTieStop = pIdx > 0;
-            const isTieStart = pIdx < subParts.length - 1;
+            const isTieStop = pIdx > 0 || (pIdx === 0 && Boolean(ch.tied_from_prev));
+            const isTieStart = pIdx < subParts.length - 1
+              || (pIdx === subParts.length - 1 && Boolean(ch.tied_to_next));
 
             const notes = ch.notes || [];
             for (let nIdx = 0; nIdx < notes.length; nIdx += 1) {

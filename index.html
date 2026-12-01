@@ -590,6 +590,19 @@
       background-color: #d9efe4;
     }
 
+    .btn-chord-text {
+      grid-column: 1 / -1;
+      background-color: #fbf5e8;
+      color: #6e4608;
+      border: 1px solid #e3cf9f;
+      padding: 13px 14px;
+      font-size: 0.93rem;
+    }
+
+    .btn-chord-text:hover:not(:disabled) {
+      background-color: #f4e8ce;
+    }
+
     .btn-shutdown {
       background-color: var(--surface-soft);
       color: var(--ink-muted);
@@ -928,6 +941,9 @@
           <button type="button" id="downloadMidiBtn" class="btn-midi">
             <span aria-hidden="true">💾</span> 미디(.mid) 저장
           </button>
+          <button type="button" id="downloadChordTextBtn" class="btn-chord-text" hidden>
+            <span aria-hidden="true">📝</span> 코드 진행 풀이 텍스트 저장하기
+          </button>
         </div>
       </div>
     </div>
@@ -1028,6 +1044,7 @@
 
     const downloadMusicXmlBtn = document.getElementById('downloadMusicXmlBtn');
     const downloadMidiBtn = document.getElementById('downloadMidiBtn');
+    const downloadChordTextBtn = document.getElementById('downloadChordTextBtn');
     const shutdownBtn = document.getElementById('shutdownBtn');
     const copyEmailBtn = document.getElementById('copyEmailBtn');
     const copyEmailFeedback = document.getElementById('copyEmailFeedback');
@@ -1042,6 +1059,7 @@
     let isLocalServerMode = false;
     let heartbeatTimer = null;
     let currentSong = null;
+    let currentSourceFilenameStem = '';
     let harmonyOptionsMap = {};
     let selectedOptionId = 0; // 0 = 멜로디 단독, 1/2/3 = 선택한 코드 반주 스타일
     let isServerStopped = false;
@@ -1472,8 +1490,24 @@
         maxEndSec = Math.max(maxEndSec, relStart + durSec);
       });
 
-      // 왼손 블록 코드 반주 스케줄링
+      // 왼손 블록 코드 반주 스케줄링 (마디선 넘김 당김음으로 이어진 코드는 끊기지 않게 병합)
+      const coalescedPlayableChords = [];
       playableChords.forEach((ch) => {
+        const prev = coalescedPlayableChords[coalescedPlayableChords.length - 1];
+        if (prev && prev.tied_to_next && ch.tied_from_prev) {
+          prev.duration_beats += Number(ch.duration_beats);
+          prev.tied_to_next = Boolean(ch.tied_to_next);
+        } else {
+          coalescedPlayableChords.push({
+            start_beat: Number(ch.start_beat),
+            duration_beats: Number(ch.duration_beats),
+            tied_to_next: Boolean(ch.tied_to_next),
+            notes: ch.notes || [],
+          });
+        }
+      });
+
+      coalescedPlayableChords.forEach((ch) => {
         const relStart = Math.max(0, (ch.start_beat - offsetBeat) * secondsPerBeat);
         const durSec = ch.duration_beats * secondsPerBeat;
         const notes = ch.notes || [];
@@ -1485,21 +1519,37 @@
         maxEndSec = Math.max(maxEndSec, relStart + durSec);
       });
 
-      // 메트로놈 체크 시 지정된 박자표에 맞춰 클릭음 스케줄링
+      // 메트로놈 체크 시 지정된 박자표에 맞춰 클릭음 스케줄링 (못갖춘마디·보완 마지막 마디 위상 반영)
       const useMetronome = metronomeCheckbox.checked;
       if (useMetronome && currentSong.time_signature) {
         const tsNum = Number(currentSong.time_signature.numerator) || 4;
         const tsDen = Number(currentSong.time_signature.denominator) || 4;
         const clickStepBeats = 4.0 / tsDen;
+        const fullBarBeats = tsNum * clickStepBeats;
         const barsToClick = (currentSong.bars || []).filter((b) => b.bar_number >= startBar);
 
         barsToClick.forEach((bar) => {
           const barStartBeat = Number(bar.start_beat) || 0;
-          for (let beatIdx = 0; beatIdx < tsNum; beatIdx += 1) {
-            const clickBeat = barStartBeat + beatIdx * clickStepBeats;
-            const relStart = Math.max(0, (clickBeat - offsetBeat) * secondsPerBeat);
-            scheduleMetronomeClick(ctx, masterGain, baseTime + relStart, beatIdx === 0);
-            maxEndSec = Math.max(maxEndSec, relStart + clickStepBeats * secondsPerBeat);
+          const barDurBeats = Number(bar.duration_beats) || fullBarBeats;
+          const barEndBeat = barStartBeat + barDurBeats;
+          if (bar.is_pickup && barDurBeats < fullBarBeats - 1e-6) {
+            const virtualStart = barEndBeat - fullBarBeats;
+            for (let beatIdx = 0; beatIdx < tsNum; beatIdx += 1) {
+              const clickBeat = virtualStart + beatIdx * clickStepBeats;
+              if (clickBeat >= barStartBeat - 1e-6 && clickBeat < barEndBeat - 1e-6) {
+                const relStart = Math.max(0, (clickBeat - offsetBeat) * secondsPerBeat);
+                scheduleMetronomeClick(ctx, masterGain, baseTime + relStart, false);
+                maxEndSec = Math.max(maxEndSec, relStart + clickStepBeats * secondsPerBeat);
+              }
+            }
+          } else {
+            for (let beatIdx = 0; beatIdx < tsNum; beatIdx += 1) {
+              const clickBeat = barStartBeat + beatIdx * clickStepBeats;
+              if (clickBeat >= barEndBeat - 1e-6) break;
+              const relStart = Math.max(0, (clickBeat - offsetBeat) * secondsPerBeat);
+              scheduleMetronomeClick(ctx, masterGain, baseTime + relStart, beatIdx === 0);
+              maxEndSec = Math.max(maxEndSec, relStart + clickStepBeats * secondsPerBeat);
+            }
           }
         });
       }
@@ -1624,6 +1674,7 @@
       selectedHarmonyDesc.hidden = true;
       chordSummaryPre.textContent = '';
       chordSummaryPre.hidden = true;
+      downloadChordTextBtn.hidden = true;
       saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
       syncPlayStopButtons();
       syncCheckedCardStyles();
@@ -1636,6 +1687,7 @@
         selectedHarmonyDesc.hidden = false;
         chordSummaryPre.textContent = '';
         chordSummaryPre.hidden = true;
+        downloadChordTextBtn.hidden = true;
         saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
       } else {
         if (opt.description) {
@@ -1647,6 +1699,7 @@
         }
         chordSummaryPre.textContent = opt.summary_text;
         chordSummaryPre.hidden = false;
+        downloadChordTextBtn.hidden = false;
         saveTargetHint.textContent = `현재 저장 대상: ${opt.name} 코드 반주 포함 (피아노 대보표 + 코드 심벌)`;
       }
       syncPlayStopButtons();
@@ -1656,6 +1709,7 @@
     function clearLoadedSong() {
       stopPlayback(false);
       currentSong = null;
+      currentSourceFilenameStem = '';
       melodyFileInput.value = '';
       fileBox.classList.remove('has-file');
       fileNameDisplay.textContent = "첨부된 파일 없음 ('텍스트 파일 첨부하기' 버튼을 눌러주세요)";
@@ -1669,12 +1723,16 @@
       playerSection.hidden = true;
     }
 
-    function populateStartBarOptions(totalBars) {
+    function populateStartBarOptions(totalBars, hasPickup = false) {
       startBarSelect.innerHTML = '';
       for (let i = 1; i <= totalBars; i += 1) {
         const opt = document.createElement('option');
         opt.value = String(i);
-        opt.textContent = i === 1 ? '1마디 (처음부터)' : `${i}마디부터`;
+        if (i === 1) {
+          opt.textContent = hasPickup ? '1마디 (처음부터 · 못갖춘마디)' : '1마디 (처음부터)';
+        } else {
+          opt.textContent = `${i}마디부터`;
+        }
         startBarSelect.appendChild(opt);
       }
     }
@@ -1864,6 +1922,7 @@
         const songData = window.PiagoParser.parseMelodyText(text);
 
         currentSong = songData;
+        currentSourceFilenameStem = normalizedName.replace(/\.txt$/i, '');
         fileBox.classList.add('has-file');
         fileNameDisplay.textContent = normalizedName;
         songTitleHeading.textContent = currentSong.title;
@@ -1920,9 +1979,11 @@
           metaKey.textContent = currentSong.key.display_name;
           metaTimeSig.textContent = currentSong.time_signature.display_name;
           metaTempo.textContent = currentSong.tempo.display_name;
-          metaBars.textContent = `총 ${currentSong.total_bars}마디 (${currentSong.total_notes}음)`;
+          metaBars.textContent = currentSong.has_pickup
+            ? `총 ${currentSong.total_bars}마디 (못갖춘마디 포함 · ${currentSong.total_notes}음)`
+            : `총 ${currentSong.total_bars}마디 (${currentSong.total_notes}음)`;
 
-          populateStartBarOptions(currentSong.total_bars);
+          populateStartBarOptions(currentSong.total_bars, Boolean(currentSong.has_pickup));
           saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
           playerSection.hidden = false;
           syncPlayStopButtons();
@@ -2054,26 +2115,52 @@
       if (!currentSong) {
         return;
       }
-      downloadMusicXmlBtn.disabled = true;
-      downloadMidiBtn.disabled = true;
 
       const isXml = kind === 'musicxml';
-      const formatLabel = isXml ? '시벨리우스 악보(.musicxml)' : '미디(.mid)';
+      const isChordText = kind === 'chord_text';
       const harmonyOpt = (currentSong.mode !== 'harmony_exercise' && selectedOptionId > 0)
         ? (harmonyOptionsMap[selectedOptionId] || null)
         : null;
-      const safeTitle = sanitizeFilename(currentSong.title);
-      const suffix = harmonyOpt ? `_코드반주_${harmonyOpt.option_id}번스타일` : '';
-      const ext = isXml ? 'musicxml' : 'mid';
-      const outputFilename = `${safeTitle}${suffix}.${ext}`;
-      const mimeType = isXml ? 'application/vnd.recordare.musicxml+xml' : 'audio/midi';
+
+      if (isChordText && !harmonyOpt) {
+        setStatus('error', '먼저 코드 반주 스타일을 선택해 주세요.');
+        return;
+      }
+
+      downloadMusicXmlBtn.disabled = true;
+      downloadMidiBtn.disabled = true;
+      downloadChordTextBtn.disabled = true;
+
+      let formatLabel;
+      let outputFilename;
+      let mimeType;
+
+      if (isChordText) {
+        formatLabel = '코드 진행 풀이 텍스트(.txt)';
+        const safeBase = sanitizeFilename(currentSourceFilenameStem || currentSong.title);
+        outputFilename = `${safeBase}_${harmonyOpt.name}.txt`;
+        mimeType = 'text/plain;charset=utf-8';
+      } else {
+        formatLabel = isXml ? '시벨리우스 악보(.musicxml)' : '미디(.mid)';
+        const safeTitle = sanitizeFilename(currentSong.title);
+        const suffix = harmonyOpt ? `_코드반주_${harmonyOpt.option_id}번스타일` : '';
+        const ext = isXml ? 'musicxml' : 'mid';
+        outputFilename = `${safeTitle}${suffix}.${ext}`;
+        mimeType = isXml ? 'application/vnd.recordare.musicxml+xml' : 'audio/midi';
+      }
 
       setStatus('running', `${formatLabel} 파일을 준비하는 중입니다...`);
 
       try {
-        const bytes = isXml
-          ? window.PiagoMusicXml.buildMusicXmlBytes(currentSong, harmonyOpt)
-          : window.PiagoMidi.buildMidiBytes(currentSong, harmonyOpt);
+        let bytes;
+        if (isChordText) {
+          const textContent = `${harmonyOpt.summary_text || ''}\n`;
+          bytes = new TextEncoder().encode(textContent);
+        } else if (isXml) {
+          bytes = window.PiagoMusicXml.buildMusicXmlBytes(currentSong, harmonyOpt);
+        } else {
+          bytes = window.PiagoMidi.buildMidiBytes(currentSong, harmonyOpt);
+        }
 
         if (isLocalServerMode && !isServerStopped) {
           const response = await fetch(`${localApiBase}/save-local-file`, {
@@ -2100,6 +2187,7 @@
         if (!isServerStopped) {
           downloadMusicXmlBtn.disabled = false;
           downloadMidiBtn.disabled = false;
+          downloadChordTextBtn.disabled = false;
         }
       }
     }
@@ -2110,6 +2198,10 @@
 
     downloadMidiBtn.addEventListener('click', () => {
       saveOutputFile('midi');
+    });
+
+    downloadChordTextBtn.addEventListener('click', () => {
+      saveOutputFile('chord_text');
     });
 
     shutdownBtn.addEventListener('click', async () => {
@@ -2130,6 +2222,7 @@
       harmonizeBtn.disabled = true;
       downloadMusicXmlBtn.disabled = true;
       downloadMidiBtn.disabled = true;
+      downloadChordTextBtn.disabled = true;
       startBarSelect.disabled = true;
       metronomeCheckbox.disabled = true;
       maxChordsSelect.disabled = true;

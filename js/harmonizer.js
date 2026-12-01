@@ -222,42 +222,341 @@
     return slots;
   }
 
-  function collectSlotMelodyNotes(songData, slotStart, slotEnd, barStart, pyMod) {
-    const matched = [];
-    const s0 = slotStart.toNumber();
-    const s1 = slotEnd.toNumber();
-    const b0 = barStart.toNumber();
+  function buildMeterProfile(tsInfo, Frac) {
+    const num = parseInt(tsInfo.numerator, 10);
+    const den = parseInt(tsInfo.denominator, 10);
+    const barBeats = new Frac(num * 4, den);
+    const isCompoundTriple = den === 8 && num % 3 === 0 && num >= 6;
 
-    for (const ev of songData.events) {
-      const e0 = Number(ev.start_beat);
-      const e1 = e0 + Number(ev.duration_beats);
-      const overlap = Math.min(s1, e1) - Math.max(s0, e0);
-      if (overlap <= 1e-6) continue;
+    const primaryStrongPositions = [new Frac(0, 1)];
+    const secondaryStrongPositions = [];
 
-      const isOnsetInSlot = e0 >= s0 - 1e-6;
-      const relBarPos = Math.max(0.0, e0 - b0);
-      let accent;
-      if (Math.abs(relBarPos) < 1e-4) {
-        accent = 1.80;
-      } else if (Math.abs(relBarPos - 2.0) < 1e-4 || Math.abs(relBarPos - 1.5) < 1e-4) {
-        accent = 1.35;
-      } else if (Math.abs(relBarPos - Math.round(relBarPos)) < 1e-4) {
-        accent = 1.05;
-      } else {
-        accent = 0.72;
+    if (num === 4 && den === 4) {
+      secondaryStrongPositions.push(new Frac(2, 1));
+    } else if (num === 3 && den === 4) {
+      // 3/4박자는 첫째 박만 강박, 둘째·셋째 박은 약박
+    } else if (num === 6 && den === 8) {
+      // 6/8박자는 첫째(0)와 넷째 8분음표(3/2) 위치가 강박 뼈대
+      secondaryStrongPositions.push(new Frac(3, 2));
+    } else if (num === 2 && den === 4) {
+      // 2/4박자는 첫째 박만 강박
+    } else if (isCompoundTriple) {
+      const step = new Frac(3, 2);
+      let pos = step;
+      while (pos.lt(barBeats)) {
+        secondaryStrongPositions.push(pos);
+        pos = pos.add(step);
       }
+    } else if (num >= 4 && num % 2 === 0) {
+      secondaryStrongPositions.push(barBeats.div(new Frac(2, 1)));
+    }
 
-      if (!isOnsetInSlot) {
-        accent *= 0.85;
+    const beatUnit = isCompoundTriple ? new Frac(1, 2) : new Frac(4, den);
+    let longNoteThreshold;
+    if (den === 4) {
+      longNoteThreshold = new Frac(2, 1);
+    } else if (isCompoundTriple) {
+      longNoteThreshold = new Frac(3, 2);
+    } else {
+      const twoUnits = new Frac(8, den);
+      const halfBar = barBeats.div(new Frac(2, 1));
+      longNoteThreshold = twoUnits.gt(halfBar) ? halfBar : twoUnits;
+    }
+
+    return {
+      numerator: num,
+      denominator: den,
+      barBeats,
+      isCompoundTriple,
+      isTripleSimple: num === 3 && den === 4,
+      primaryStrongPositions,
+      secondaryStrongPositions,
+      beatUnit,
+      longNoteThreshold,
+      shortNoteThreshold: new Frac(1, 2),
+    };
+  }
+
+  function classifyBarPosition(relPosFrac, meterProfile) {
+    for (const p of meterProfile.primaryStrongPositions) {
+      if (relPosFrac.eq(p)) return 'primary_strong';
+    }
+    for (const p of meterProfile.secondaryStrongPositions) {
+      if (relPosFrac.eq(p)) return 'secondary_strong';
+    }
+    if (relPosFrac.div(meterProfile.beatUnit).isInteger()) {
+      return 'weak_beat';
+    }
+    return 'off_beat';
+  }
+
+  function buildBarSlotsForDuration(tsInfo, barDurFrac, maxChordsPerBar, meterProfile, Frac) {
+    const fullSlots = buildBarSlots(tsInfo, maxChordsPerBar, Frac);
+    if (barDurFrac.eq(meterProfile.barBeats)) {
+      return fullSlots;
+    }
+    const clipped = [];
+    let acc = new Frac(0, 1);
+    for (const slen of fullSlots) {
+      const rem = barDurFrac.sub(acc);
+      if (rem.n <= 0) break;
+      const take = slen.gt(rem) ? rem : slen;
+      clipped.push(take);
+      acc = acc.add(take);
+    }
+    if (clipped.length === 0) {
+      return [barDurFrac];
+    }
+    return clipped;
+  }
+
+  function buildBarTimeline(songData, meterProfile, Frac) {
+    const barsMeta = [];
+    const strongBeats = [];
+    const totalBars = (songData.bars || []).length;
+
+    for (const bar of songData.bars || []) {
+      const barNum = parseInt(bar.bar_number, 10);
+      const startFrac = Frac.fromNumber(Number(bar.start_beat), 64);
+      const durFrac = Frac.fromNumber(Number(bar.duration_beats), 64);
+      const endFrac = startFrac.add(durFrac);
+      const isPickup = Boolean(bar.is_pickup)
+        || (barNum === 1 && totalBars >= 2 && durFrac.n > 0 && durFrac.lt(meterProfile.barBeats));
+
+      barsMeta.push({
+        bar_number: barNum,
+        startFrac,
+        durFrac,
+        endFrac,
+        isPickup,
+      });
+
+      if (!isPickup) {
+        for (const p of meterProfile.primaryStrongPositions) {
+          if (p.lt(durFrac)) {
+            strongBeats.push({
+              pos: startFrac.add(p),
+              tier: 'primary_strong',
+              bar_number: barNum,
+            });
+          }
+        }
+        for (const p of meterProfile.secondaryStrongPositions) {
+          if (p.lt(durFrac)) {
+            strongBeats.push({
+              pos: startFrac.add(p),
+              tier: 'secondary_strong',
+              bar_number: barNum,
+            });
+          }
+        }
       }
+    }
 
+    strongBeats.sort((a, b) => a.pos.toNumber() - b.pos.toNumber());
+    return { barsMeta, strongBeats };
+  }
+
+  function analyzeMelodyEvents(songData, barsMeta, strongBeats, meterProfile, Frac, pyMod) {
+    const analyzed = [];
+    const rawEvents = songData.events || [];
+
+    for (let idx = 0; idx < rawEvents.length; idx += 1) {
+      const ev = rawEvents[idx];
+      const startFrac = Frac.fromNumber(Number(ev.start_beat), 64);
+      const durFrac = Frac.fromNumber(Number(ev.duration_beats), 64);
+      const endFrac = startFrac.add(durFrac);
       const midi = parseInt(ev.midi, 10);
-      matched.push({
+      const pc = pyMod(midi, 12);
+
+      let ownerBar = null;
+      for (const bm of barsMeta) {
+        if (startFrac.gte(bm.startFrac) && startFrac.lt(bm.endFrac)) {
+          ownerBar = bm;
+          break;
+        }
+      }
+
+      let onsetTier = 'off_beat';
+      if (ownerBar) {
+        let relPos = startFrac.sub(ownerBar.startFrac);
+        if (ownerBar.isPickup) {
+          const virtualOffset = meterProfile.barBeats.sub(ownerBar.durFrac);
+          relPos = virtualOffset.add(relPos);
+          const rawTier = classifyBarPosition(relPos, meterProfile);
+          onsetTier = (rawTier === 'primary_strong' || rawTier === 'secondary_strong')
+            ? 'weak_beat'
+            : rawTier;
+        } else {
+          onsetTier = classifyBarPosition(relPos, meterProfile);
+        }
+      }
+
+      const startsOnStrong = onsetTier === 'primary_strong' || onsetTier === 'secondary_strong';
+      const crossedStrongBeats = [];
+      for (const sb of strongBeats) {
+        if (startFrac.lt(sb.pos) && sb.pos.lt(endFrac)) {
+          crossedStrongBeats.push(sb);
+        }
+      }
+
+      const isSyncopated = !startsOnStrong && crossedStrongBeats.length > 0;
+      const isLong = durFrac.gte(meterProfile.longNoteThreshold);
+      const isShort = durFrac.lte(meterProfile.shortNoteThreshold);
+
+      analyzed.push({
+        idx,
         midi,
-        pc: pyMod(midi, 12),
-        overlap,
+        pc,
+        startFrac,
+        durFrac,
+        endFrac,
+        onsetTier,
+        startsOnStrong,
+        crossedStrongBeats,
+        isSyncopated,
+        isLong,
+        isShort,
+        isPassingOrNeighbor: false,
+      });
+    }
+
+    const maxGap = new Frac(1, 4);
+    for (let i = 0; i < analyzed.length; i += 1) {
+      const cur = analyzed[i];
+      if (!cur.isShort || cur.startsOnStrong || cur.isSyncopated) {
+        continue;
+      }
+      const prev = i > 0 ? analyzed[i - 1] : null;
+      const next = i + 1 < analyzed.length ? analyzed[i + 1] : null;
+      const prevConnected = prev !== null && cur.startFrac.sub(prev.endFrac).lte(maxGap);
+      const nextConnected = next !== null && next.startFrac.sub(cur.endFrac).lte(maxGap);
+
+      if (prevConnected && nextConnected) {
+        const dPrev = cur.midi - prev.midi;
+        const dNext = next.midi - cur.midi;
+        const isPassing = ((dPrev > 0 && dNext > 0) || (dPrev < 0 && dNext < 0))
+          && Math.abs(dPrev) <= 2 && Math.abs(dNext) <= 2;
+        const isNeighbor = prev.midi === next.midi && Math.abs(dPrev) >= 1 && Math.abs(dPrev) <= 2;
+        if (isPassing || isNeighbor) {
+          cur.isPassingOrNeighbor = true;
+          continue;
+        }
+      }
+
+      if (
+        cur.onsetTier === 'off_beat'
+        && nextConnected
+        && next.startsOnStrong
+        && Math.abs(next.midi - cur.midi) >= 1
+        && Math.abs(next.midi - cur.midi) <= 2
+      ) {
+        cur.isPassingOrNeighbor = true;
+      }
+    }
+
+    return analyzed;
+  }
+
+  function collectSlotMelodyNotes(analyzedEvents, slotStart, slotEnd, slotStrongBeats, Frac) {
+    const overlapping = [];
+    for (const ev of analyzedEvents) {
+      const ovStart = ev.startFrac.gt(slotStart) ? ev.startFrac : slotStart;
+      const ovEnd = ev.endFrac.lt(slotEnd) ? ev.endFrac : slotEnd;
+      const ovFrac = ovEnd.sub(ovStart);
+      if (ovFrac.n <= 0) continue;
+      overlapping.push({ ev, ovFrac });
+    }
+
+    const halfBeat = new Frac(1, 2);
+    const hasMultipleNotes = overlapping.length > 1;
+    const matched = [];
+
+    for (const { ev, ovFrac } of overlapping) {
+      let coveredStrong = null;
+      for (const sb of slotStrongBeats) {
+        if (ev.startFrac.lte(sb.pos) && sb.pos.lt(ev.endFrac)) {
+          if (coveredStrong === null || sb.tier === 'primary_strong') {
+            coveredStrong = sb;
+          }
+        }
+      }
+
+      let role;
+      let accent;
+      let isStrong = false;
+      let effectiveOverlap = ovFrac.toNumber();
+
+      if (coveredStrong !== null) {
+        const startsExactlyAtStrong = ev.startFrac.eq(coveredStrong.pos);
+        if (coveredStrong.tier === 'primary_strong') {
+          if (startsExactlyAtStrong) {
+            role = 'primary_strong';
+            accent = 2.25;
+          } else if (ev.isSyncopated) {
+            role = 'sync_primary';
+            accent = 2.10;
+            effectiveOverlap = Math.max(effectiveOverlap, 0.75);
+          } else {
+            role = 'sustained_primary';
+            accent = 1.90;
+          }
+        } else {
+          if (startsExactlyAtStrong) {
+            role = 'secondary_strong';
+            accent = 1.65;
+          } else if (ev.isSyncopated) {
+            role = 'sync_secondary';
+            accent = 1.55;
+            effectiveOverlap = Math.max(effectiveOverlap, 0.75);
+          } else {
+            role = 'sustained_secondary';
+            accent = 1.45;
+          }
+        }
+        isStrong = true;
+        if (ev.isLong) {
+          accent *= 1.12;
+        }
+      } else {
+        const leadsNextStrong = ev.isSyncopated
+          && ev.startFrac.lt(slotEnd)
+          && slotEnd.lt(ev.endFrac)
+          && ev.crossedStrongBeats.some((sb) => sb.pos.eq(slotEnd));
+        const leadDur = slotEnd.sub(ev.startFrac);
+
+        if (leadsNextStrong && hasMultipleNotes && leadDur.lte(halfBeat)) {
+          role = 'sync_anticipation_lead';
+          accent = 0.35;
+          isStrong = false;
+        } else if (ev.isLong) {
+          role = 'long_note';
+          accent = 1.55;
+          isStrong = true;
+        } else if (ev.isPassingOrNeighbor) {
+          role = 'passing_neighbor';
+          accent = 0.40;
+          isStrong = false;
+        } else if (ev.onsetTier === 'weak_beat') {
+          role = ev.isShort ? 'short_weak' : 'weak_beat';
+          accent = ev.isShort ? 0.78 : 1.00;
+          isStrong = false;
+        } else {
+          role = ev.isShort ? 'short_offbeat' : 'off_beat';
+          accent = ev.isShort ? 0.50 : 0.68;
+          isStrong = false;
+        }
+      }
+
+      matched.push({
+        midi: ev.midi,
+        pc: ev.pc,
+        overlap: effectiveOverlap,
         accent,
-        is_strong: accent >= 1.3,
+        role,
+        is_strong: isStrong,
+        is_long: ev.isLong,
+        is_syncopated: ev.isSyncopated,
       });
     }
     return matched;
@@ -270,6 +569,22 @@
       : [0, 2, 3, 5, 7, 8, 10];
     return new Set(intervals.map((iv) => pyMod(rootPc + iv, 12)));
   }
+
+  const NON_CHORD_PENALTIES = {
+    primary_strong: [-8.0, -4.2],
+    sync_primary: [-7.5, -3.8],
+    sustained_primary: [-7.2, -3.6],
+    secondary_strong: [-6.4, -3.2],
+    sync_secondary: [-6.0, -2.9],
+    sustained_secondary: [-5.6, -2.7],
+    long_note: [-6.0, -2.8],
+    weak_beat: [-2.4, -1.1],
+    short_weak: [-1.7, -0.85],
+    off_beat: [-1.8, -0.95],
+    short_offbeat: [-1.5, -0.90],
+    passing_neighbor: [-0.55, -0.20],
+    sync_anticipation_lead: [-0.60, -0.25],
+  };
 
   function scoreEmission(chord, slotNotes, keyDiatonicPcs, styleCfg, isFirstSlot, isLastSlot, isPenultimateSlot, useCadence, mode, pyMod) {
     let score = 0.0;
@@ -289,11 +604,11 @@
           if (mpc === chordPcs[0]) {
             toneScore = 3.2;
           } else if (chordPcs.length > 1 && mpc === chordPcs[1]) {
-            toneScore = 3.0;
+            toneScore = 3.1;
           } else if (chordPcs.length > 2 && mpc === chordPcs[2]) {
-            toneScore = 2.6;
+            toneScore = 2.95;
           } else {
-            toneScore = 2.3;
+            toneScore = 2.65;
           }
           if (!keyDiatonicPcs.has(mpc)) {
             toneScore += 2.8;
@@ -305,12 +620,8 @@
             const d = Math.min(pyMod(mpc - cpc, 12), pyMod(cpc - mpc, 12));
             if (d < minDist) minDist = d;
           }
-          let penalty;
-          if (minDist === 1) {
-            penalty = mn.is_strong ? -6.2 : -2.2;
-          } else {
-            penalty = mn.is_strong ? -3.0 : -0.9;
-          }
+          const penPair = NON_CHORD_PENALTIES[mn.role] || (mn.is_strong ? [-6.2, -3.0] : [-2.0, -0.8]);
+          const penalty = minDist === 1 ? penPair[0] : penPair[1];
           score += w * penalty;
         }
       }
@@ -357,7 +668,7 @@
     return score;
   }
 
-  function scoreTransition(prevC, curC, isNewBar, styleCfg, mode, pyMod) {
+  function scoreTransition(prevC, curC, isNewBar, styleCfg, mode, meterProfile, pyMod) {
     const pId = prevC.id;
     const cId = curC.id;
 
@@ -368,13 +679,18 @@
     let score = 0.0;
     if (!isNewBar) {
       score += styleCfg.change_within_bar;
+      if (meterProfile && meterProfile.isTripleSimple) {
+        score -= 0.45;
+      }
     }
+
+    let progScore = 0.0;
 
     if (prevC.func === 'SEC_D') {
       if (prevC.targets.has(cId)) {
-        score += 4.8;
+        progScore += 4.8;
       } else {
-        score -= 6.5;
+        progScore -= 6.5;
       }
     }
 
@@ -383,54 +699,60 @@
     const rootInterval = pyMod(curC.root_pc - prevC.root_pc, 12);
 
     if (rootInterval === 5) {
-      score += 2.2;
+      progScore += 2.2;
     } else if (rootInterval === 7) {
-      score += 1.0;
+      progScore += 1.0;
     } else if (rootInterval === 2 || rootInterval === 10) {
-      score += 1.4;
+      progScore += 1.4;
     } else if (rootInterval === 3 || rootInterval === 4 || rootInterval === 8 || rootInterval === 9) {
-      score += 1.1;
+      progScore += 1.1;
     }
 
     if (pf === 'D' && cf === 'T') {
-      score += (cId === 'I' || cId === 'i') ? 2.6 : 1.5;
+      progScore += (cId === 'I' || cId === 'i') ? 2.8 : 1.6;
     } else if (pf === 'SD' && cf === 'D') {
-      score += 2.2;
+      progScore += 2.4;
     } else if (pf === 'T' && cf === 'SD') {
-      score += 1.6;
+      progScore += 1.7;
     } else if (pf === 'T' && cf === 'D') {
-      score += 1.2;
+      progScore += 1.2;
     } else if (pf === 'SD' && cf === 'T') {
-      score += 1.3;
+      progScore += 1.3;
     } else if (pf === 'D' && cf === 'SD') {
-      score -= 3.2;
+      progScore -= 3.4;
     } else if (pf === 'D_NAT' && cf === 'T') {
-      score += 1.6;
+      progScore += 1.6;
     } else if (pf === 'D_NAT' && cf === 'D') {
-      score += 1.1;
+      progScore += 1.1;
     } else if (pf === 'D' && cf === 'D_NAT') {
-      score -= 2.0;
+      progScore -= 2.0;
     }
 
     if (pId === 'V7' && !['I', 'i', 'vi', 'VI'].includes(cId)) {
-      score -= 3.0;
+      progScore -= 3.0;
     }
 
     if ((pId === 'V7' && cId === 'V') || (pId === 'V' && cId === 'V7' && isNewBar)) {
-      score -= 1.8;
+      progScore -= 1.8;
     }
 
     if (mode === 'minor') {
       if ((pId === 'VI' && ['VII', 'iv', 'V', 'V7'].includes(cId)) || (pId === 'VII' && ['III', 'i'].includes(cId))) {
-        score += 1.2;
+        progScore += 1.2;
       }
     }
 
-    return score;
+    // 마디 내부 전환은 불필요한 진행 점수 사냥을 줄이고 선율 적합도 중심으로 전환되도록 양의 진행 가점만 완만하게 반영
+    if (!isNewBar && progScore > 0) {
+      progScore *= 0.55;
+    }
+
+    return score + progScore;
   }
 
-  function viterbiHarmonize(slotsMeta, catalog, keyDiatonicPcs, styleCfg, useCadence, mode, prevPaths, pyMod) {
+  function viterbiHarmonize(slotsMeta, catalog, keyDiatonicPcs, styleCfg, useCadence, mode, prevPaths, meterProfile, pyMod) {
     const nSlots = slotsMeta.length;
+    if (nSlots === 0) return [];
     const nChords = catalog.length;
     const dp = Array.from({ length: nSlots }, () => new Array(nChords).fill(-1e18));
     const back = Array.from({ length: nSlots }, () => new Array(nChords).fill(-1));
@@ -472,7 +794,7 @@
           let bestVal = -1e18;
           let bestPrev = 0;
           for (let i = 0; i < nChords; i += 1) {
-            const tr = scoreTransition(catalog[i], chord, isNewBar, styleCfg, mode, pyMod);
+            const tr = scoreTransition(catalog[i], chord, isNewBar, styleCfg, mode, meterProfile, pyMod);
             const val = dp[t - 1][i] + tr + em + divPen;
             if (val > bestVal) {
               bestVal = val;
@@ -510,36 +832,23 @@
       const tones = chord.tones;
       const melodyMin = seg.melody_min_midi;
 
-      let upperLimit = 60;
-      if (melodyMin !== null) {
-        upperLimit = Math.max(52, Math.min(62, melodyMin - 2));
+      let bestNotes = null;
+      if (seg.tied_from_prev && voiced.length > 0 && voiced[voiced.length - 1].tied_to_next) {
+        bestNotes = voiced[voiced.length - 1].notes.map((n) => ({ ...n }));
       }
-      const lowerLimit = 40;
 
-      const candidates = [];
-      const nT = tones.length;
-      for (let inv = 0; inv < nT; inv += 1) {
-        const rotated = [...tones.slice(inv), ...tones.slice(0, inv)];
-        for (const baseOct of [2, 3, 4]) {
-          const notes = [];
-          let prevM = -1;
-          for (const [step, alter] of rotated) {
-            let m = (baseOct + 1) * 12 + LETTER_TO_PC[step] + alter;
-            while (m <= prevM) m += 12;
-            const octVal = Math.floor((m - LETTER_TO_PC[step] - alter) / 12) - 1;
-            notes.push({ midi: m, step, alter, octave: octVal });
-            prevM = m;
-          }
-          if (notes.length === 0) continue;
-          if (notes[0].midi < lowerLimit || notes[notes.length - 1].midi > upperLimit) continue;
-          candidates.push([inv, notes]);
+      if (bestNotes === null) {
+        let upperLimit = 60;
+        if (melodyMin !== null) {
+          upperLimit = Math.max(52, Math.min(62, melodyMin - 2));
         }
-      }
+        const lowerLimit = 40;
 
-      if (candidates.length === 0) {
+        const candidates = [];
+        const nT = tones.length;
         for (let inv = 0; inv < nT; inv += 1) {
           const rotated = [...tones.slice(inv), ...tones.slice(0, inv)];
-          for (const baseOct of [2, 3]) {
+          for (const baseOct of [2, 3, 4]) {
             const notes = [];
             let prevM = -1;
             for (const [step, alter] of rotated) {
@@ -549,54 +858,73 @@
               notes.push({ midi: m, step, alter, octave: octVal });
               prevM = m;
             }
-            if (notes[0].midi >= 36 && notes[notes.length - 1].midi <= 64) {
-              candidates.push([inv, notes]);
+            if (notes.length === 0) continue;
+            if (notes[0].midi < lowerLimit || notes[notes.length - 1].midi > upperLimit) continue;
+            candidates.push([inv, notes]);
+          }
+        }
+
+        if (candidates.length === 0) {
+          for (let inv = 0; inv < nT; inv += 1) {
+            const rotated = [...tones.slice(inv), ...tones.slice(0, inv)];
+            for (const baseOct of [2, 3]) {
+              const notes = [];
+              let prevM = -1;
+              for (const [step, alter] of rotated) {
+                let m = (baseOct + 1) * 12 + LETTER_TO_PC[step] + alter;
+                while (m <= prevM) m += 12;
+                const octVal = Math.floor((m - LETTER_TO_PC[step] - alter) / 12) - 1;
+                notes.push({ midi: m, step, alter, octave: octVal });
+                prevM = m;
+              }
+              if (notes[0].midi >= 36 && notes[notes.length - 1].midi <= 64) {
+                candidates.push([inv, notes]);
+              }
             }
           }
         }
-      }
 
-      const targetCenter = Math.min(53.0, upperLimit - 5.0);
-      let bestNotes = null;
-      let bestCost = 1e18;
+        const targetCenter = Math.min(53.0, upperLimit - 5.0);
+        let bestCost = 1e18;
 
-      for (const [inv, notes] of candidates) {
-        const midis = notes.map((x) => x.midi);
-        const center = midis.reduce((a, b) => a + b, 0) / midis.length;
-        let cost = Math.abs(center - targetCenter) * 0.7;
+        for (const [inv, notes] of candidates) {
+          const midis = notes.map((x) => x.midi);
+          const center = midis.reduce((a, b) => a + b, 0) / midis.length;
+          let cost = Math.abs(center - targetCenter) * 0.7;
 
-        if (prevMidis === null) {
-          cost += inv * 1.2;
-        } else {
-          let move = 0.0;
-          for (const m of midis) {
-            let minD = 999;
-            for (const pm of prevMidis) {
-              const d = Math.abs(m - pm);
-              if (d < minD) minD = d;
+          if (prevMidis === null) {
+            cost += inv * 1.2;
+          } else {
+            let move = 0.0;
+            for (const m of midis) {
+              let minD = 999;
+              for (const pm of prevMidis) {
+                const d = Math.abs(m - pm);
+                if (d < minD) minD = d;
+              }
+              move += minD;
             }
-            move += minD;
+            cost += move * 1.35;
+            cost += Math.abs(midis[midis.length - 1] - prevMidis[prevMidis.length - 1]) * 0.45;
+            cost += Math.abs(midis[0] - prevMidis[0]) * 0.35;
           }
-          cost += move * 1.35;
-          cost += Math.abs(midis[midis.length - 1] - prevMidis[prevMidis.length - 1]) * 0.45;
-          cost += Math.abs(midis[0] - prevMidis[0]) * 0.35;
+
+          if (cost < bestCost) {
+            bestCost = cost;
+            bestNotes = notes;
+          }
         }
 
-        if (cost < bestCost) {
-          bestCost = cost;
-          bestNotes = notes;
-        }
-      }
-
-      if (bestNotes === null) {
-        bestNotes = [];
-        let prevM = -1;
-        for (const [step, alter] of tones) {
-          let m = 4 * 12 + LETTER_TO_PC[step] + alter;
-          while (m <= prevM) m += 12;
-          const octVal = Math.floor((m - LETTER_TO_PC[step] - alter) / 12) - 1;
-          bestNotes.push({ midi: m, step, alter, octave: octVal });
-          prevM = m;
+        if (bestNotes === null) {
+          bestNotes = [];
+          let prevM = -1;
+          for (const [step, alter] of tones) {
+            let m = 4 * 12 + LETTER_TO_PC[step] + alter;
+            while (m <= prevM) m += 12;
+            const octVal = Math.floor((m - LETTER_TO_PC[step] - alter) / 12) - 1;
+            bestNotes.push({ midi: m, step, alter, octave: octVal });
+            prevM = m;
+          }
         }
       }
 
@@ -611,11 +939,142 @@
         root_step: chord.root_step,
         root_alter: chord.root_alter,
         xml_kind: chord.xml_kind,
+        tied_to_next: Boolean(seg.tied_to_next),
+        tied_from_prev: Boolean(seg.tied_from_prev),
         notes: bestNotes,
       });
     }
 
     return voiced;
+  }
+
+  function minMelodyMidiInRange(analyzedEvents, startFrac, endFrac) {
+    let minM = null;
+    for (const ev of analyzedEvents) {
+      if (ev.endFrac.gt(startFrac) && ev.startFrac.lt(endFrac)) {
+        minM = minM === null ? ev.midi : Math.min(minM, ev.midi);
+      }
+    }
+    return minM;
+  }
+
+  function applySyncopationAnticipation(mergedChords, analyzedEvents, strongBeats, maxChords, Frac, pyMod) {
+    if (mergedChords.length < 2) return mergedChords;
+
+    const strongPosKeys = new Set(strongBeats.map((sb) => sb.pos.key()));
+    const oneBeat = new Frac(1, 1);
+    const barChordCounts = {};
+    for (const seg of mergedChords) {
+      barChordCounts[seg.bar_number] = (barChordCounts[seg.bar_number] || 0) + 1;
+    }
+
+    const result = [];
+    for (let idx = 0; idx < mergedChords.length; idx += 1) {
+      const cur = {
+        ...mergedChords[idx],
+        tied_to_next: false,
+        tied_from_prev: false,
+      };
+
+      if (result.length === 0) {
+        result.push(cur);
+        continue;
+      }
+
+      const prev = result[result.length - 1];
+      const boundary = cur.start_beat;
+      const prevEnd = prev.start_beat.add(prev.duration_beats);
+
+      if (
+        prev.chord.id === cur.chord.id
+        || !prevEnd.eq(boundary)
+        || !strongPosKeys.has(boundary.key())
+      ) {
+        result.push(cur);
+        continue;
+      }
+
+      // boundary(강박)를 가로질러 울리는 싱커페이션 음 탐색
+      let syncEv = null;
+      for (const ev of analyzedEvents) {
+        if (ev.isSyncopated && ev.startFrac.lt(boundary) && boundary.lt(ev.endFrac)) {
+          syncEv = ev;
+          break;
+        }
+      }
+
+      if (!syncEv) {
+        result.push(cur);
+        continue;
+      }
+
+      const leadDur = boundary.sub(syncEv.startFrac);
+      if (
+        leadDur.n <= 0
+        || leadDur.gt(oneBeat)
+        || !prev.start_beat.lt(syncEv.startFrac)
+        || !cur.chord.pc_set.has(syncEv.pc)
+        || prev.chord.pc_set.has(syncEv.pc)
+      ) {
+        // 기존 코드와 충돌하지 않거나 다음 코드 구성음이 아니면 정박 강박 전환 유지
+        result.push(cur);
+        continue;
+      }
+
+      let minDistPrev = 12;
+      for (const cpc of prev.chord.pcs) {
+        const d = Math.min(pyMod(syncEv.pc - cpc, 12), pyMod(cpc - syncEv.pc, 12));
+        if (d < minDistPrev) minDistPrev = d;
+      }
+
+      const isHarshClash = minDistPrev === 1 || leadDur.gte(oneBeat);
+      if (!isHarshClash) {
+        // 반 박 앞선 비충돌 당김음은 정박 강박에서 깔끔하게 전환
+        result.push(cur);
+        continue;
+      }
+
+      if (prev.bar_number === cur.bar_number) {
+        // 같은 마디 내부 당김음: 코드 전환 지점을 당김음 시작 약박으로 앞당김
+        prev.duration_beats = syncEv.startFrac.sub(prev.start_beat);
+        prev.melody_min_midi = minMelodyMidiInRange(analyzedEvents, prev.start_beat, syncEv.startFrac);
+
+        cur.start_beat = syncEv.startFrac;
+        cur.duration_beats = cur.duration_beats.add(leadDur);
+        cur.melody_min_midi = minMelodyMidiInRange(
+          analyzedEvents,
+          cur.start_beat,
+          cur.start_beat.add(cur.duration_beats)
+        );
+        result.push(cur);
+      } else if (
+        prev.bar_number + 1 === cur.bar_number
+        && maxChords >= 2
+        && (barChordCounts[prev.bar_number] || 0) < maxChords
+      ) {
+        // 마디선 넘김 당김음: 이전 마디 끝 약박부터 미리 코드를 당겨 붙이고 다음 마디 첫 박으로 이음
+        prev.duration_beats = syncEv.startFrac.sub(prev.start_beat);
+        prev.melody_min_midi = minMelodyMidiInRange(analyzedEvents, prev.start_beat, syncEv.startFrac);
+
+        const anticipatedSeg = {
+          bar_number: prev.bar_number,
+          start_beat: syncEv.startFrac,
+          duration_beats: leadDur,
+          chord: cur.chord,
+          melody_min_midi: minMelodyMidiInRange(analyzedEvents, syncEv.startFrac, boundary),
+          tied_to_next: true,
+          tied_from_prev: false,
+        };
+        cur.tied_from_prev = true;
+        barChordCounts[prev.bar_number] = (barChordCounts[prev.bar_number] || 0) + 1;
+        result.push(anticipatedSeg);
+        result.push(cur);
+      } else {
+        result.push(cur);
+      }
+    }
+
+    return result;
   }
 
   function mergeBarChords(slotsMeta, chosenChords) {
@@ -646,7 +1105,8 @@
     return merged;
   }
 
-  function buildBarSummaryLines(voicedChords, totalBars) {
+  function buildBarSummaryLines(voicedChords, totalBars, pickupBarNumbers = null) {
+    const pickupSet = pickupBarNumbers || new Set();
     const byBar = {};
     for (let b = 1; b <= totalBars; b += 1) {
       byBar[b] = [];
@@ -660,7 +1120,14 @@
     const lines = [];
     for (let b = 1; b <= totalBars; b += 1) {
       const syms = byBar[b];
-      const chordStr = syms.length > 0 ? syms.join(' → ') : '-';
+      let chordStr;
+      if (syms.length > 0) {
+        chordStr = syms.join(' → ');
+      } else if (pickupSet.has(b)) {
+        chordStr = '- (못갖춘마디)';
+      } else {
+        chordStr = '-';
+      }
       lines.push(`${b}마디: ${chordStr}`);
     }
     return lines.join('\n');
@@ -692,18 +1159,25 @@
     const keyDiatonicPcs = diatonicPcSet(keyInfo, pyMod);
 
     const catalog = buildChordCatalog(keyInfo, useSecondary, useNondiatonic, pyMod);
-    const barSlotLens = buildBarSlots(tsInfo, maxChords, Frac);
+    const meterProfile = buildMeterProfile(tsInfo, Frac);
+    const { barsMeta, strongBeats } = buildBarTimeline(songData, meterProfile, Frac);
+    const analyzedEvents = analyzeMelodyEvents(songData, barsMeta, strongBeats, meterProfile, Frac, pyMod);
 
+    const pickupBarNumbers = new Set();
     const slotsMeta = [];
-    for (const bar of songData.bars) {
-      const barNum = parseInt(bar.bar_number, 10);
-      const barStart = Frac.fromNumber(Number(bar.start_beat), 64);
-      let cursor = barStart;
-      for (const slen of barSlotLens) {
+    for (const bm of barsMeta) {
+      if (bm.isPickup) {
+        pickupBarNumbers.add(bm.bar_number);
+        continue;
+      }
+      const slotLens = buildBarSlotsForDuration(tsInfo, bm.durFrac, maxChords, meterProfile, Frac);
+      let cursor = bm.startFrac;
+      for (const slen of slotLens) {
         const sEnd = cursor.add(slen);
-        const notesInSlot = collectSlotMelodyNotes(songData, cursor, sEnd, barStart, pyMod);
+        const slotStrongBeats = strongBeats.filter((sb) => sb.pos.gte(cursor) && sb.pos.lt(sEnd));
+        const notesInSlot = collectSlotMelodyNotes(analyzedEvents, cursor, sEnd, slotStrongBeats, Frac);
         slotsMeta.push({
-          bar_number: barNum,
+          bar_number: bm.bar_number,
           start_beat: cursor,
           duration_beats: slen,
           notes: notesInSlot,
@@ -779,19 +1253,32 @@
         useCadence,
         mode,
         prevPaths,
+        meterProfile,
         pyMod
       );
       prevPaths.push(chosen.map((c) => c.id));
 
       const merged = mergeBarChords(slotsMeta, chosen);
-      const voiced = voiceLeftHandChords(merged, MUSICXML_DIVISIONS);
+      const aligned = applySyncopationAnticipation(
+        merged,
+        analyzedEvents,
+        strongBeats,
+        maxChords,
+        Frac,
+        pyMod
+      );
+      const voiced = voiceLeftHandChords(aligned, MUSICXML_DIVISIONS);
 
       for (const ch of voiced) {
         ch.start_sec = roundTo(ch.start_beat * secondsPerBeat, 5);
         ch.duration_sec = roundTo(ch.duration_beats * secondsPerBeat, 5);
       }
 
-      const summaryText = buildBarSummaryLines(voiced, parseInt(songData.total_bars, 10));
+      const summaryText = buildBarSummaryLines(
+        voiced,
+        parseInt(songData.total_bars, 10),
+        pickupBarNumbers
+      );
 
       options.push({
         option_id: prof.id,
