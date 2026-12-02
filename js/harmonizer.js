@@ -317,8 +317,8 @@
 
     for (const bar of songData.bars || []) {
       const barNum = parseInt(bar.bar_number, 10);
-      const startFrac = Frac.fromNumber(Number(bar.start_beat), 64);
-      const durFrac = Frac.fromNumber(Number(bar.duration_beats), 64);
+      const startFrac = Frac.fromNumber(Number(bar.start_beat), 192);
+      const durFrac = Frac.fromNumber(Number(bar.duration_beats), 192);
       const endFrac = startFrac.add(durFrac);
       const isPickup = Boolean(bar.is_pickup)
         || (barNum === 1 && totalBars >= 2 && durFrac.n > 0 && durFrac.lt(meterProfile.barBeats));
@@ -363,11 +363,12 @@
 
     for (let idx = 0; idx < rawEvents.length; idx += 1) {
       const ev = rawEvents[idx];
-      const startFrac = Frac.fromNumber(Number(ev.start_beat), 64);
-      const durFrac = Frac.fromNumber(Number(ev.duration_beats), 64);
+      const startFrac = Frac.fromNumber(Number(ev.start_beat), 192);
+      const durFrac = Frac.fromNumber(Number(ev.duration_beats), 192);
       const endFrac = startFrac.add(durFrac);
       const midi = parseInt(ev.midi, 10);
       const pc = pyMod(midi, 12);
+      const layerIndex = parseInt(ev.layer_index || 0, 10);
 
       let ownerBar = null;
       for (const bm of barsMeta) {
@@ -417,20 +418,47 @@
         isSyncopated,
         isLong,
         isShort,
+        layerIndex,
         isPassingOrNeighbor: false,
       });
     }
 
     const maxGap = new Frac(1, 4);
+    const zeroFrac = new Frac(0, 1);
     for (let i = 0; i < analyzed.length; i += 1) {
       const cur = analyzed[i];
       if (!cur.isShort || cur.startsOnStrong || cur.isSyncopated) {
         continue;
       }
-      const prev = i > 0 ? analyzed[i - 1] : null;
-      const next = i + 1 < analyzed.length ? analyzed[i + 1] : null;
-      const prevConnected = prev !== null && cur.startFrac.sub(prev.endFrac).lte(maxGap);
-      const nextConnected = next !== null && next.startFrac.sub(cur.endFrac).lte(maxGap);
+      // 같은 성부에서 동시 발음되는 화음(+) 구성음이면 경과음 판별 제외
+      const isSimultaneousChordTone = analyzed.some(
+        (other, j) => j !== i && other.layerIndex === cur.layerIndex && other.startFrac.eq(cur.startFrac)
+      );
+      if (isSimultaneousChordTone) {
+        continue;
+      }
+      let prev = null;
+      for (let j = i - 1; j >= 0; j -= 1) {
+        const cand = analyzed[j];
+        if (cand.layerIndex !== cur.layerIndex) continue;
+        if (cand.endFrac.lte(cur.startFrac)) {
+          prev = cand;
+          break;
+        }
+      }
+      let next = null;
+      for (let j = i + 1; j < analyzed.length; j += 1) {
+        const cand = analyzed[j];
+        if (cand.layerIndex !== cur.layerIndex) continue;
+        if (cand.startFrac.gte(cur.endFrac)) {
+          next = cand;
+          break;
+        }
+      }
+      const prevGap = prev !== null ? cur.startFrac.sub(prev.endFrac) : null;
+      const nextGap = next !== null ? next.startFrac.sub(cur.endFrac) : null;
+      const prevConnected = prevGap !== null && prevGap.gte(zeroFrac) && prevGap.lte(maxGap);
+      const nextConnected = nextGap !== null && nextGap.gte(zeroFrac) && nextGap.lte(maxGap);
 
       if (prevConnected && nextConnected) {
         const dPrev = cur.midi - prev.midi;

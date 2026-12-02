@@ -108,7 +108,7 @@
     '시': 'B',
   };
 
-  const MUSICXML_DIVISIONS = 16;
+  const MUSICXML_DIVISIONS = 48;
 
   const PC_TO_KOREAN_SHARP = ['도', '도#', '레', '레#', '미', '파', '파#', '솔', '솔#', '라', '라#', '시'];
   const PC_TO_KOREAN_FLAT = ['도', '레b', '레', '미b', '미', '파', '솔b', '솔', '라b', '라', '시b', '시'];
@@ -392,131 +392,360 @@
     return ch >= '0' && ch <= '9';
   }
 
-  function parseBarTokens(line, barNum, locationLabel = null) {
+  function getCommaBeatUnit(tsInfo) {
+    if (!tsInfo) return new Frac(1, 1);
+    const num = parseInt(tsInfo.numerator, 10);
+    const den = parseInt(tsInfo.denominator, 10);
+    if (den === 8 && num % 3 === 0 && num >= 6) {
+      return new Frac(3, 2); // 6/8, 9/8, 12/8: 점4분음표(8분음표 3개 = 큰 1박)
+    }
+    return new Frac(4, den);
+  }
+
+  function parseSinglePitch(line, startIdx, n) {
+    let i = startIdx;
+    let ch = line[i];
+    let octave = null;
+
+    if (ch === '-' || isAsciiDigit(ch)) {
+      const numStart = i;
+      if (ch === '-') i += 1;
+      while (i < n && isAsciiDigit(line[i])) {
+        i += 1;
+      }
+      const numStr = line.slice(numStart, i);
+      if (numStr === '-' || i >= n || !Object.prototype.hasOwnProperty.call(NOTE_BASE_PC, line[i])) {
+        return [null, i];
+      }
+      octave = parseInt(numStr, 10);
+      ch = line[i];
+    }
+
+    if (i >= n || !Object.prototype.hasOwnProperty.call(NOTE_BASE_PC, ch)) {
+      return [null, i];
+    }
+
+    const noteName = ch;
+    i += 1;
+
+    let accidental = 0;
+    let accText = '';
+    if (i < n) {
+      const rem = line.slice(i);
+      let matchedAcc = false;
+      for (const sAcc of SHARP_ACCIDENTALS) {
+        if (rem.startsWith(sAcc)) {
+          accidental = 1;
+          accText = sAcc;
+          i += sAcc.length;
+          matchedAcc = true;
+          break;
+        }
+      }
+      if (!matchedAcc) {
+        for (const fAcc of FLAT_ACCIDENTALS) {
+          if (rem.startsWith(fAcc)) {
+            accidental = -1;
+            accText = fAcc;
+            i += fAcc.length;
+            matchedAcc = true;
+            break;
+          }
+        }
+      }
+    }
+
+    return [{
+      octave,
+      note_name: noteName,
+      base_pc: NOTE_BASE_PC[noteName],
+      accidental,
+      acc_text: accText,
+    }, i];
+  }
+
+  function parseDurationSuffix(line, startIdx, n, loc) {
+    let i = startIdx;
+    let isDotted = false;
+    if (i < n && line[i] === '.') {
+      isDotted = true;
+      i += 1;
+      if (i < n && line[i] === '.') {
+        return [null, i, `${loc}에서 박자 표기 규칙에 오류가 있습니다.`];
+      }
+    }
+
+    const delimStart = i;
+    while (i < n && (line[i] === ' ' || line[i] === '\t' || line[i] === '/')) {
+      i += 1;
+    }
+    const delim = line.slice(delimStart, i);
+
+    let baseDur;
+    let baseType;
+    if (delim === '') {
+      baseDur = new Frac(1, 2);
+      baseType = 'eighth';
+    } else if (delim === ' ') {
+      baseDur = new Frac(1, 1);
+      baseType = 'quarter';
+    } else if (delim === '\t') {
+      baseDur = new Frac(2, 1);
+      baseType = 'half';
+    } else if (delim === '\t\t') {
+      baseDur = new Frac(4, 1);
+      baseType = 'whole';
+    } else if (delim === '/') {
+      baseDur = new Frac(1, 4);
+      baseType = '16th';
+    } else if (delim === '//') {
+      baseDur = new Frac(1, 8);
+      baseType = '32nd';
+    } else {
+      return [null, i, `${loc}에서 박자 표기 규칙에 오류가 있습니다.`];
+    }
+
+    const duration = isDotted ? baseDur.mul(new Frac(3, 2)) : baseDur;
+    return [{
+      dotted: isDotted,
+      base_type: baseType,
+      duration,
+    }, i, null];
+  }
+
+  function parseTripletInner(inner, loc) {
+    const n = inner.length;
+    if (n === 0) {
+      return [null, `${loc}에서 지원할 수 없는 3연음 형태입니다.`];
+    }
+    if (inner[0] === ' ' || inner[0] === '\t' || inner[0] === '/') {
+      return [null, `${loc}에서 박자 표기 규칙에 오류가 있습니다.`];
+    }
+
+    const notes = [];
+    let rawSum = new Frac(0, 1);
+    let i = 0;
+
+    while (i < n) {
+      const ch = inner[i];
+      if (ch === '쉼' || ch === '~' || ch === '+' || ch === ',') {
+        return [null, `${loc}에서 지원할 수 없는 3연음 형태입니다.`];
+      }
+
+      const [pitch, nextI] = parseSinglePitch(inner, i, n);
+      if (!pitch) {
+        return [null, `${loc}에서 음 표기에 오류가 있습니다.`];
+      }
+      i = nextI;
+
+      if (i < n && inner[i] === '+') {
+        return [null, `${loc}에서 지원할 수 없는 3연음 형태입니다.`];
+      }
+
+      const [durInfo, afterDurI, durErr] = parseDurationSuffix(inner, i, n, loc);
+      if (durErr) {
+        return [null, durErr];
+      }
+      i = afterDurI;
+
+      rawSum = rawSum.add(durInfo.duration);
+      notes.push({
+        pitch,
+        dotted: durInfo.dotted,
+        base_type: durInfo.base_type,
+        raw_duration: durInfo.duration,
+      });
+    }
+
+    // 4분음표 1박짜리 3연음(단일 3음, 원길이 합 1.5박)만 허용
+    const targetRawSum = new Frac(3, 2);
+    if (notes.length !== 3 || !rawSum.eq(targetRawSum)) {
+      return [null, `${loc}에서 지원할 수 없는 3연음 형태입니다.`];
+    }
+
+    const scale = new Frac(2, 3);
+    const tripletTokens = notes.map((item, idx) => {
+      const actualDur = item.raw_duration.mul(scale);
+      return {
+        kind: 'note',
+        octave: item.pitch.octave,
+        note_name: item.pitch.note_name,
+        base_pc: item.pitch.base_pc,
+        accidental: item.pitch.accidental,
+        acc_text: item.pitch.acc_text,
+        dotted: item.dotted,
+        base_type: item.base_type,
+        duration: actualDur,
+        duration_divs: Math.round(actualDur.toNumber() * MUSICXML_DIVISIONS),
+        tuplet: idx === 0 ? 'start' : (idx === 2 ? 'stop' : 'mid'),
+      };
+    });
+
+    return [tripletTokens, null];
+  }
+
+  function parseBarTokens(line, barNum, locationLabel = null, options = null) {
     const loc = locationLabel || `${barNum}마디`;
+    const opts = options || {};
+    const allowChords = opts.allowChords !== undefined ? Boolean(opts.allowChords) : true;
+    const commaBeatUnit = opts.commaBeatUnit || new Frac(1, 1);
+
     const tokens = [];
     const n = line.length;
     let i = 0;
 
-    if (n > 0 && (line[0] === ' ' || line[0] === '\t' || line[0] === '/')) {
+    if (n === 0) {
+      return [null, `${loc}에서 음 표기에 오류가 있습니다.`];
+    }
+    if (line[0] === '(' || line[0] === ')') {
+      if (!allowChords) {
+        return [null, `${loc}에서 화성풀이 모드에서는 괄호 화음 표기를 사용할 수 없습니다.`];
+      }
+      return [null, `${loc}에서 음 표기에 오류가 있습니다.`];
+    }
+    if (line[0] === ',') {
+      return [null, `${loc}에서 박 구분(콤마) 위치가 맞지 않습니다.`];
+    }
+    if (line[0] === ' ' || line[0] === '\t' || line[0] === '/') {
       return [null, `${loc}에서 박자 표기 규칙에 오류가 있습니다.`];
     }
 
-    while (i < n) {
-      let ch = line[i];
-      let tok;
+    let cumBeat = new Frac(0, 1);
+    let usedComma = false;
+    const unitBoundaries = [];
 
-      if (ch === '쉼') {
-        tok = { kind: 'rest' };
-        i += 1;
-      } else if (ch === '~') {
-        tok = { kind: 'tie' };
-        i += 1;
-      } else {
-        let octave = null;
-        if (ch === '-' || isAsciiDigit(ch)) {
-          const numStart = i;
-          if (ch === '-') i += 1;
-          while (i < n && isAsciiDigit(line[i])) {
-            i += 1;
+    while (i < n) {
+      const ch = line[i];
+      let unitDur;
+
+      if (ch === "'" || ch === '\u2018' || ch === '\u2019') {
+        if (ch === '\u2019') {
+          return [null, `${loc}에서 3연음 작은따옴표 표기가 올바르지 않습니다.`];
+        }
+        let closeIdx = -1;
+        for (let j = i + 1; j < n; j += 1) {
+          if (line[j] === '\u2018') {
+            return [null, `${loc}에서 3연음 작은따옴표 표기가 올바르지 않습니다.`];
           }
-          const numStr = line.slice(numStart, i);
-          if (numStr === '-' || i >= n || !Object.prototype.hasOwnProperty.call(NOTE_BASE_PC, line[i])) {
+          if (line[j] === "'" || line[j] === '\u2019') {
+            closeIdx = j;
+            break;
+          }
+        }
+        if (closeIdx === -1) {
+          return [null, `${loc}에서 3연음의 닫는 작은따옴표가 누락되었습니다.`];
+        }
+        const inner = line.slice(i + 1, closeIdx);
+        const [tripletTokens, tripErr] = parseTripletInner(inner, loc);
+        if (tripErr) {
+          return [null, tripErr];
+        }
+        for (const tt of tripletTokens) {
+          tokens.push(tt);
+        }
+        i = closeIdx + 1;
+
+        if (i < n && (line[i] === ' ' || line[i] === '\t' || line[i] === '/' || line[i] === '.')) {
+          return [null, `${loc}에서 박자 표기 규칙에 오류가 있습니다.`];
+        }
+        if (i < n && line[i] === '+') {
+          return [null, `${loc}에서 지원할 수 없는 3연음 형태입니다.`];
+        }
+        unitDur = new Frac(1, 1);
+      } else {
+        let tok;
+        if (ch === '쉼') {
+          tok = { kind: 'rest' };
+          i += 1;
+          if (i < n && line[i] === '+') {
             return [null, `${loc}에서 음 표기에 오류가 있습니다.`];
           }
-          octave = parseInt(numStr, 10);
-          ch = line[i];
-        }
-
-        if (!Object.prototype.hasOwnProperty.call(NOTE_BASE_PC, ch)) {
-          return [null, `${loc}에서 음 표기에 오류가 있습니다.`];
-        }
-
-        const noteName = ch;
-        i += 1;
-
-        let accidental = 0;
-        let accText = '';
-        if (i < n) {
-          const rem = line.slice(i);
-          let matchedAcc = false;
-          for (const sAcc of SHARP_ACCIDENTALS) {
-            if (rem.startsWith(sAcc)) {
-              accidental = 1;
-              accText = sAcc;
-              i += sAcc.length;
-              matchedAcc = true;
-              break;
-            }
+        } else if (ch === '~') {
+          tok = { kind: 'tie' };
+          i += 1;
+          if (i < n && line[i] === '+') {
+            return [null, `${loc}에서 음 표기에 오류가 있습니다.`];
           }
-          if (!matchedAcc) {
-            for (const fAcc of FLAT_ACCIDENTALS) {
-              if (rem.startsWith(fAcc)) {
-                accidental = -1;
-                accText = fAcc;
-                i += fAcc.length;
-                matchedAcc = true;
-                break;
+        } else {
+          const [firstPitch, nextI] = parseSinglePitch(line, i, n);
+          if (!firstPitch) {
+            return [null, `${loc}에서 음 표기에 오류가 있습니다.`];
+          }
+          i = nextI;
+
+          if (i < n && line[i] === '+') {
+            if (!allowChords) {
+              return [null, `${loc}에서 화성풀이 모드에서는 화음(+) 표기를 사용할 수 없습니다.`];
+            }
+            const pitches = [firstPitch];
+            while (i < n && line[i] === '+') {
+              i += 1;
+              if (i >= n) {
+                return [null, `${loc}에서 음 표기에 오류가 있습니다.`];
               }
+              const [p, afterP] = parseSinglePitch(line, i, n);
+              if (!p) {
+                return [null, `${loc}에서 음 표기에 오류가 있습니다.`];
+              }
+              pitches.push(p);
+              i = afterP;
             }
+            tok = {
+              kind: 'chord',
+              pitches,
+            };
+          } else {
+            tok = {
+              kind: 'note',
+              octave: firstPitch.octave,
+              note_name: firstPitch.note_name,
+              base_pc: firstPitch.base_pc,
+              accidental: firstPitch.accidental,
+              acc_text: firstPitch.acc_text,
+            };
           }
         }
 
-        tok = {
-          kind: 'note',
-          octave,
-          note_name: noteName,
-          base_pc: NOTE_BASE_PC[noteName],
-          accidental,
-          acc_text: accText,
-        };
+        const [durInfo, afterDurI, durErr] = parseDurationSuffix(line, i, n, loc);
+        if (durErr) {
+          return [null, durErr];
+        }
+        i = afterDurI;
+
+        tok.dotted = durInfo.dotted;
+        tok.base_type = durInfo.base_type;
+        tok.duration = durInfo.duration;
+        tok.duration_divs = Math.round(durInfo.duration.toNumber() * MUSICXML_DIVISIONS);
+        tokens.push(tok);
+        unitDur = durInfo.duration;
       }
 
-      let isDotted = false;
-      if (i < n && line[i] === '.') {
-        isDotted = true;
+      cumBeat = cumBeat.add(unitDur);
+      let hasComma = false;
+      if (i < n && line[i] === ',') {
+        usedComma = true;
+        hasComma = true;
         i += 1;
-        if (i < n && line[i] === '.') {
+        if (!cumBeat.div(commaBeatUnit).isInteger()) {
+          return [null, `${loc}에서 박 구분(콤마) 위치가 맞지 않습니다.`];
+        }
+        if (i < n && line[i] === ',') {
+          return [null, `${loc}에서 박 구분(콤마) 표기에 오류가 있습니다.`];
+        }
+        if (i < n && (line[i] === ' ' || line[i] === '\t' || line[i] === '/')) {
           return [null, `${loc}에서 박자 표기 규칙에 오류가 있습니다.`];
         }
       }
+      unitBoundaries.push({ endBeat: cumBeat, hasComma });
+    }
 
-      const delimStart = i;
-      while (i < n && (line[i] === ' ' || line[i] === '\t' || line[i] === '/')) {
-        i += 1;
+    if (usedComma) {
+      for (let bIdx = 0; bIdx < unitBoundaries.length - 1; bIdx += 1) {
+        const b = unitBoundaries[bIdx];
+        if (b.endBeat.div(commaBeatUnit).isInteger() && !b.hasComma) {
+          return [null, `${loc}에서 콤마(,)로 구분되지 않은 박자가 있습니다.`];
+        }
       }
-      const delim = line.slice(delimStart, i);
-
-      let baseDur;
-      let baseType;
-      if (delim === '') {
-        baseDur = new Frac(1, 2);
-        baseType = 'eighth';
-      } else if (delim === ' ') {
-        baseDur = new Frac(1, 1);
-        baseType = 'quarter';
-      } else if (delim === '\t') {
-        baseDur = new Frac(2, 1);
-        baseType = 'half';
-      } else if (delim === '\t\t') {
-        baseDur = new Frac(4, 1);
-        baseType = 'whole';
-      } else if (delim === '/') {
-        baseDur = new Frac(1, 4);
-        baseType = '16th';
-      } else if (delim === '//') {
-        baseDur = new Frac(1, 8);
-        baseType = '32nd';
-      } else {
-        return [null, `${loc}에서 박자 표기 규칙에 오류가 있습니다.`];
-      }
-
-      const duration = isDotted ? baseDur.mul(new Frac(3, 2)) : baseDur;
-      tok.dotted = isDotted;
-      tok.base_type = baseType;
-      tok.duration = duration;
-      tok.duration_divs = Math.round(duration.toNumber() * MUSICXML_DIVISIONS);
-      tokens.push(tok);
     }
 
     return [tokens, null];
@@ -758,7 +987,10 @@
       const [voiceId, voiceLabel] = HARMONY_VOICES[idx];
       const [lineNo, rawLine] = bodyLines[idx];
       const locLabel = `${voiceLabel}(${voiceIdx}행)`;
-      const [tokens, tokErr] = parseBarTokens(rawLine, voiceIdx, locLabel);
+      const [tokens, tokErr] = parseBarTokens(rawLine, voiceIdx, locLabel, {
+        allowChords: false,
+        commaBeatUnit: new Frac(1, 1),
+      });
       if (tokErr) {
         errors.push(tokErr);
         continue;
@@ -869,7 +1101,7 @@
         };
         voiceEvents.push(noteEvent);
         activeNoteEvent = noteEvent;
-        voiceItems.push({
+        const voiceItem = {
           kind: 'note',
           midi: midiNum,
           step: resolvedStep,
@@ -880,7 +1112,11 @@
           duration_divs: tok.duration_divs,
           base_type: tok.base_type,
           dotted: tok.dotted,
-        });
+        };
+        if (tok.tuplet) {
+          voiceItem.tuplet = tok.tuplet;
+        }
+        voiceItems.push(voiceItem);
         cursorBeat = cursorBeat.add(dur);
       }
 
@@ -978,6 +1214,238 @@
     return lines;
   }
 
+  function resolveSinglePitchMidi(pitch, prevMidi, mustHaveOctave, locLabel, explicitOctaveMsg) {
+    let midiNum;
+    if (pitch.octave !== null) {
+      midiNum = (pitch.octave + 1) * 12 + pitch.base_pc + pitch.accidental;
+    } else if (mustHaveOctave) {
+      return [null, explicitOctaveMsg];
+    } else if (prevMidi === null) {
+      midiNum = (DEFAULT_FIRST_OCTAVE + 1) * 12 + pitch.base_pc + pitch.accidental;
+    } else {
+      const targetPc = pyMod(pitch.base_pc + pitch.accidental, 12);
+      const upDist = pyMod(targetPc - prevMidi, 12);
+      const downDist = pyMod(prevMidi - targetPc, 12);
+      if (upDist === 0) {
+        midiNum = prevMidi;
+      } else if (upDist === 6) {
+        return [null, `${locLabel}에서 옥타브 지정이 부족합니다.`];
+      } else if (upDist < downDist) {
+        midiNum = prevMidi + upDist;
+      } else {
+        midiNum = prevMidi - downDist;
+      }
+    }
+
+    if (midiNum < MIN_PIANO_MIDI || midiNum > MAX_PIANO_MIDI) {
+      return [null, `${locLabel}에서 음역(피아노 88건반 범위)을 벗어난 음정이 있습니다.`];
+    }
+
+    const resolvedStep = NOTE_TO_STEP[pitch.note_name];
+    const resolvedAlter = pitch.accidental;
+    const resolvedOctave = Math.floor((midiNum - pitch.base_pc - resolvedAlter) / 12) - 1;
+    return [{
+      midi: midiNum,
+      step: resolvedStep,
+      alter: resolvedAlter,
+      octave: resolvedOctave,
+    }, null];
+  }
+
+  function processVoiceTokensInBar(tokens, barNum, layerIndex, barStartBeat, prevMidiInit, activeEventsInit, keyInfo, opts) {
+    const {
+      locLabel,
+      requireAllOctaves,
+      requireFirstNoteOctave,
+      firstNoteOctaveMsg,
+    } = opts;
+
+    let prevMidi = prevMidiInit;
+    let activeNoteEvents = activeEventsInit ? [...activeEventsInit] : [];
+    let cursorBeat = barStartBeat;
+    let totalBeats = new Frac(0, 1);
+    let encounteredNote = false;
+    let errorMsg = null;
+    const items = [];
+    const createdEvents = [];
+
+    for (const tok of tokens) {
+      const dur = tok.duration;
+      totalBeats = totalBeats.add(dur);
+
+      if (tok.kind === 'rest') {
+        activeNoteEvents = [];
+        items.push({
+          kind: 'rest',
+          duration_beats: dur.toNumber(),
+          duration_divs: tok.duration_divs,
+          base_type: tok.base_type,
+          dotted: tok.dotted,
+        });
+        cursorBeat = cursorBeat.add(dur);
+        continue;
+      }
+
+      if (tok.kind === 'tie') {
+        if (activeNoteEvents.length === 0) {
+          if (!errorMsg) {
+            errorMsg = `${locLabel}에서 음 표기(붙임줄)에 오류가 있습니다.`;
+          }
+          cursorBeat = cursorBeat.add(dur);
+          continue;
+        }
+        for (const ev of activeNoteEvents) {
+          ev.duration_frac = ev.duration_frac.add(dur);
+          ev.duration_beats = ev.duration_frac.toNumber();
+        }
+        if (activeNoteEvents.length === 1) {
+          const ev = activeNoteEvents[0];
+          items.push({
+            kind: 'tie',
+            duration_beats: dur.toNumber(),
+            duration_divs: tok.duration_divs,
+            base_type: tok.base_type,
+            dotted: tok.dotted,
+            midi: ev.midi,
+            step: ev.step,
+            alter: ev.alter,
+            octave: ev.octave,
+          });
+        } else {
+          items.push({
+            kind: 'chord_tie',
+            duration_beats: dur.toNumber(),
+            duration_divs: tok.duration_divs,
+            base_type: tok.base_type,
+            dotted: tok.dotted,
+            notes: activeNoteEvents.map((ev) => ({
+              midi: ev.midi,
+              step: ev.step,
+              alter: ev.alter,
+              octave: ev.octave,
+            })),
+          });
+        }
+        cursorBeat = cursorBeat.add(dur);
+        continue;
+      }
+
+      if (tok.kind === 'chord') {
+        const chordEvents = [];
+        let chordFailed = false;
+        const explicitMsg = `${locLabel}에서 화음(+)이 포함된 행의 모든 음에는 옥타브를 표기해야 합니다.`;
+        for (const p of tok.pitches) {
+          const [resolved, pErr] = resolveSinglePitchMidi(p, prevMidi, true, locLabel, explicitMsg);
+          if (pErr) {
+            if (!errorMsg) errorMsg = pErr;
+            chordFailed = true;
+            break;
+          }
+          prevMidi = resolved.midi;
+          const noteEvent = {
+            midi: resolved.midi,
+            step: resolved.step,
+            alter: resolved.alter,
+            octave: resolved.octave,
+            label: midiToKoreanLabel(resolved.midi, keyInfo.use_flats),
+            start_frac: cursorBeat,
+            duration_frac: dur,
+            start_beat: cursorBeat.toNumber(),
+            duration_beats: dur.toNumber(),
+            bar_number: barNum,
+            layer_index: layerIndex,
+          };
+          chordEvents.push(noteEvent);
+        }
+        encounteredNote = true;
+        if (chordFailed) {
+          activeNoteEvents = [];
+          cursorBeat = cursorBeat.add(dur);
+          continue;
+        }
+        for (const ev of chordEvents) {
+          createdEvents.push(ev);
+        }
+        activeNoteEvents = chordEvents;
+        items.push({
+          kind: 'chord',
+          duration_beats: dur.toNumber(),
+          duration_divs: tok.duration_divs,
+          base_type: tok.base_type,
+          dotted: tok.dotted,
+          notes: chordEvents.map((ev) => ({
+            midi: ev.midi,
+            step: ev.step,
+            alter: ev.alter,
+            octave: ev.octave,
+            label: ev.label,
+          })),
+        });
+        cursorBeat = cursorBeat.add(dur);
+        continue;
+      }
+
+      // 단일 음표 (일반 음표 또는 3연음 음표)
+      const mustHaveOctave = requireAllOctaves || (requireFirstNoteOctave && !encounteredNote);
+      const explicitMsg = requireAllOctaves
+        ? `${locLabel}에서 화음(+)이 포함된 행의 모든 음에는 옥타브를 표기해야 합니다.`
+        : (firstNoteOctaveMsg || `${locLabel}에서 화음(+) 행 다음 마디의 첫 음에는 옥타브를 표기해야 합니다.`);
+      const [resolved, pErr] = resolveSinglePitchMidi(tok, prevMidi, mustHaveOctave, locLabel, explicitMsg);
+      encounteredNote = true;
+      if (pErr) {
+        if (!errorMsg) errorMsg = pErr;
+        activeNoteEvents = [];
+        cursorBeat = cursorBeat.add(dur);
+        continue;
+      }
+
+      prevMidi = resolved.midi;
+      const noteEvent = {
+        midi: resolved.midi,
+        step: resolved.step,
+        alter: resolved.alter,
+        octave: resolved.octave,
+        label: midiToKoreanLabel(resolved.midi, keyInfo.use_flats),
+        start_frac: cursorBeat,
+        duration_frac: dur,
+        start_beat: cursorBeat.toNumber(),
+        duration_beats: dur.toNumber(),
+        bar_number: barNum,
+        layer_index: layerIndex,
+      };
+      createdEvents.push(noteEvent);
+      activeNoteEvents = [noteEvent];
+      const barItem = {
+        kind: 'note',
+        midi: resolved.midi,
+        step: resolved.step,
+        alter: resolved.alter,
+        octave: resolved.octave,
+        label: noteEvent.label,
+        duration_beats: dur.toNumber(),
+        duration_divs: tok.duration_divs,
+        base_type: tok.base_type,
+        dotted: tok.dotted,
+      };
+      if (tok.tuplet) {
+        barItem.tuplet = tok.tuplet;
+      }
+      items.push(barItem);
+      cursorBeat = cursorBeat.add(dur);
+    }
+
+    return {
+      totalBeats,
+      endBeat: cursorBeat,
+      items,
+      events: createdEvents,
+      nextPrevMidi: prevMidi,
+      nextActiveNoteEvents: activeNoteEvents,
+      encounteredNote,
+      error: errorMsg,
+    };
+  }
+
   function parseMelodyText(text) {
     let normalized = (text || '').normalize('NFC');
     if (normalized.startsWith('\ufeff')) {
@@ -996,160 +1464,143 @@
 
     const [titleLine, keyInfo, tsInfo, tempoInfo] = parseFourLineHeader(rawLines.slice(0, 4));
 
-    const melodyLines = [];
+    const groupedBars = [];
+    const structureErrors = [];
     for (let i = 4; i < rawLines.length; i += 1) {
       const line = rawLines[i];
       if (line.trim() === '') continue;
-      melodyLines.push([i + 1, line]);
+      const lineNo = i + 1;
+
+      if (line.startsWith('(') || line.trim().startsWith('(')) {
+        if (!line.startsWith('(')) {
+          structureErrors.push(`${lineNo}행 괄호 화음 표기 앞에 불필요한 공백이 있습니다.`);
+          continue;
+        }
+        if (groupedBars.length === 0) {
+          structureErrors.push('1마디보다 앞에 괄호 화음 행이 올 수 없습니다.');
+          continue;
+        }
+        if (!line.endsWith(')')) {
+          const parentBarNum = groupedBars.length;
+          structureErrors.push(`${parentBarNum}마디 괄호 성부의 닫는 괄호 ')' 표기가 올바르지 않습니다.`);
+          continue;
+        }
+        const innerLine = line.slice(1, -1);
+        const parentBar = groupedBars[groupedBars.length - 1];
+        parentBar.layers.push({
+          layerIndex: parentBar.layers.length + 1,
+          lineNumber: lineNo,
+          rawLine: innerLine,
+        });
+      } else {
+        groupedBars.push({
+          barNumber: groupedBars.length + 1,
+          lineNumber: lineNo,
+          rawLine: line,
+          layers: [],
+        });
+      }
     }
 
-    if (melodyLines.length === 0) {
+    if (structureErrors.length > 0) {
+      const shown = structureErrors.slice(0, 5);
+      throw new MelodyValidationError(`${shown.join(' ')} 검토해 주십시오.`, structureErrors);
+    }
+
+    if (groupedBars.length === 0) {
       throw new MelodyValidationError('멜로디 내용이 입력되지 않았습니다. 5행 이후에 마디별 멜로디를 입력해 주세요.');
     }
 
     const expectedBarBeats = tsInfo.bar_beats;
+    const commaBeatUnit = getCommaBeatUnit(tsInfo);
     const errors = [];
     const barsData = [];
     const events = [];
 
     let prevMidi = null;
-    let activeNoteEvent = null;
+    let activeNoteEvents = [];
+    let activeLayerStates = []; // [{ activeEvents, prevMidi, requireNextFirstOctave }, ...]
+    let prevBarLayerCount = 0;
+    let requireNextBarFirstOctave = false;
     let cursorBeat = new Frac(0, 1);
     let hasPickup = false;
     let pickupBeatsFrac = null;
-    const totalMelodyBars = melodyLines.length;
+    const totalMelodyBars = groupedBars.length;
 
     for (let idx = 0; idx < totalMelodyBars; idx += 1) {
-      const barNum = idx + 1;
-      const [lineNo, rawLine] = melodyLines[idx];
-      const [tokens, tokErr] = parseBarTokens(rawLine, barNum);
-      if (tokErr) {
-        errors.push(tokErr);
-        activeNoteEvent = null;
+      const barSpec = groupedBars[idx];
+      const barNum = barSpec.barNumber;
+      const lineNo = barSpec.lineNumber;
+      const barStartBeat = cursorBeat;
+
+      const [mainTokens, mainTokErr] = parseBarTokens(barSpec.rawLine, barNum, `${barNum}마디`, {
+        allowChords: true,
+        commaBeatUnit,
+      });
+
+      const parsedLayers = [];
+      let anyLayerTokErr = false;
+      for (const layerSpec of barSpec.layers) {
+        const layerLoc = `${barNum}마디 (괄호 성부 ${layerSpec.layerIndex})`;
+        const [lTokens, lErr] = parseBarTokens(layerSpec.rawLine, barNum, layerLoc, {
+          allowChords: true,
+          commaBeatUnit,
+        });
+        if (lErr) {
+          errors.push(lErr);
+          anyLayerTokErr = true;
+        } else {
+          parsedLayers.push({ spec: layerSpec, loc: layerLoc, tokens: lTokens });
+        }
+      }
+
+      if (mainTokErr) {
+        errors.push(mainTokErr);
+        activeNoteEvents = [];
+        activeLayerStates = [];
+        prevBarLayerCount = barSpec.layers.length;
+        requireNextBarFirstOctave = false;
         cursorBeat = cursorBeat.add(expectedBarBeats);
         continue;
       }
 
-      let barTotalBeats = new Frac(0, 1);
+      // '+' 화음이 사용된 메인 행만 마디 전체 옥타브 필수 + 다음 마디 첫 음 옥타브 필수
+      const mainHasPlusChord = mainTokens.some((t) => t.kind === 'chord');
+
+      const mainRes = processVoiceTokensInBar(
+        mainTokens,
+        barNum,
+        0,
+        barStartBeat,
+        prevMidi,
+        activeNoteEvents,
+        keyInfo,
+        {
+          locLabel: `${barNum}마디`,
+          requireAllOctaves: mainHasPlusChord,
+          requireFirstNoteOctave: !mainHasPlusChord && requireNextBarFirstOctave,
+          firstNoteOctaveMsg: `${barNum}마디에서 화음(+) 행 다음 마디의 첫 음에는 옥타브를 표기해야 합니다.`,
+        }
+      );
+
+      prevMidi = mainRes.nextPrevMidi;
+      activeNoteEvents = mainRes.nextActiveNoteEvents;
+      const barTotalBeats = mainRes.totalBeats;
+      cursorBeat = mainRes.endBeat;
       let barErrorAdded = false;
-      const barItems = [];
-      const barStartBeat = cursorBeat;
 
-      for (const tok of tokens) {
-        const dur = tok.duration;
-        barTotalBeats = barTotalBeats.add(dur);
+      if (mainRes.error) {
+        errors.push(mainRes.error);
+        barErrorAdded = true;
+      }
 
-        if (tok.kind === 'rest') {
-          activeNoteEvent = null;
-          barItems.push({
-            kind: 'rest',
-            duration_beats: dur.toNumber(),
-            duration_divs: tok.duration_divs,
-            base_type: tok.base_type,
-            dotted: tok.dotted,
-          });
-          cursorBeat = cursorBeat.add(dur);
-          continue;
-        }
-
-        if (tok.kind === 'tie') {
-          if (activeNoteEvent === null) {
-            if (!barErrorAdded) {
-              errors.push(`${barNum}마디에서 음 표기(붙임줄)에 오류가 있습니다.`);
-              barErrorAdded = true;
-            }
-            cursorBeat = cursorBeat.add(dur);
-            continue;
-          }
-          activeNoteEvent.duration_frac = activeNoteEvent.duration_frac.add(dur);
-          activeNoteEvent.duration_beats = activeNoteEvent.duration_frac.toNumber();
-          barItems.push({
-            kind: 'tie',
-            duration_beats: dur.toNumber(),
-            duration_divs: tok.duration_divs,
-            base_type: tok.base_type,
-            dotted: tok.dotted,
-            midi: activeNoteEvent.midi,
-            step: activeNoteEvent.step,
-            alter: activeNoteEvent.alter,
-            octave: activeNoteEvent.octave,
-          });
-          cursorBeat = cursorBeat.add(dur);
-          continue;
-        }
-
-        let midiNum;
-        if (tok.octave !== null) {
-          midiNum = (tok.octave + 1) * 12 + tok.base_pc + tok.accidental;
-        } else if (prevMidi === null) {
-          midiNum = (DEFAULT_FIRST_OCTAVE + 1) * 12 + tok.base_pc + tok.accidental;
-        } else {
-          const targetPc = pyMod(tok.base_pc + tok.accidental, 12);
-          const upDist = pyMod(targetPc - prevMidi, 12);
-          const downDist = pyMod(prevMidi - targetPc, 12);
-          if (upDist === 0) {
-            midiNum = prevMidi;
-          } else if (upDist === 6) {
-            if (!barErrorAdded) {
-              errors.push(`${barNum}마디에서 옥타브 지정이 부족합니다.`);
-              barErrorAdded = true;
-            }
-            activeNoteEvent = null;
-            cursorBeat = cursorBeat.add(dur);
-            continue;
-          } else if (upDist < downDist) {
-            midiNum = prevMidi + upDist;
-          } else {
-            midiNum = prevMidi - downDist;
-          }
-        }
-
-        if (midiNum < MIN_PIANO_MIDI || midiNum > MAX_PIANO_MIDI) {
-          if (!barErrorAdded) {
-            errors.push(`${barNum}마디에서 음역(피아노 88건반 범위)을 벗어난 음정이 있습니다.`);
-            barErrorAdded = true;
-          }
-          activeNoteEvent = null;
-          cursorBeat = cursorBeat.add(dur);
-          continue;
-        }
-
-        const resolvedStep = NOTE_TO_STEP[tok.note_name];
-        const resolvedAlter = tok.accidental;
-        const resolvedOctave = Math.floor((midiNum - tok.base_pc - resolvedAlter) / 12) - 1;
-
-        prevMidi = midiNum;
-        const noteEvent = {
-          midi: midiNum,
-          step: resolvedStep,
-          alter: resolvedAlter,
-          octave: resolvedOctave,
-          label: midiToKoreanLabel(midiNum, keyInfo.use_flats),
-          start_frac: cursorBeat,
-          duration_frac: dur,
-          start_beat: cursorBeat.toNumber(),
-          duration_beats: dur.toNumber(),
-          bar_number: barNum,
-        };
-        events.push(noteEvent);
-        activeNoteEvent = noteEvent;
-        barItems.push({
-          kind: 'note',
-          midi: midiNum,
-          step: resolvedStep,
-          alter: resolvedAlter,
-          octave: resolvedOctave,
-          label: noteEvent.label,
-          duration_beats: dur.toNumber(),
-          duration_divs: tok.duration_divs,
-          base_type: tok.base_type,
-          dotted: tok.dotted,
-        });
-        cursorBeat = cursorBeat.add(dur);
+      for (const ev of mainRes.events) {
+        events.push(ev);
       }
 
       let isPickupBar = false;
       let isPickupComplementBar = false;
+      let barTargetBeats = expectedBarBeats;
       if (!barErrorAdded && !barTotalBeats.eq(expectedBarBeats)) {
         if (
           barNum === 1
@@ -1160,6 +1611,7 @@
           isPickupBar = true;
           hasPickup = true;
           pickupBeatsFrac = barTotalBeats;
+          barTargetBeats = barTotalBeats;
         } else if (
           hasPickup
           && barNum === totalMelodyBars
@@ -1167,9 +1619,103 @@
           && barTotalBeats.eq(expectedBarBeats.sub(pickupBeatsFrac))
         ) {
           isPickupComplementBar = true;
+          barTargetBeats = barTotalBeats;
         } else {
           errors.push(`${barNum}마디에서 박자 합산이 맞지 않습니다.`);
+          barErrorAdded = true;
         }
+      }
+
+      // 괄호 성부(11번 규칙) 처리:
+      // - '+' 포함 시 해당 괄호 행 전체 옥타브 필수 + 다음 마디 동일 성부 첫 음 옥타브 필수
+      // - '+' 없는 경우 '~' 시작이 아니면 첫 실제 음에 옥타브 필수, 이후 단선율 규칙 적용
+      // - 앞 마디 괄호 성부가 2개 이상이고 이번 마디가 그보다 적은 상태에서 '~'로 시작하면 오인 방지를 위해 반려
+      const nextLayerStates = [];
+      const barLayersOut = [];
+      const curBarLayerCount = barSpec.layers.length;
+      for (const pl of parsedLayers) {
+        const layerZeroIdx = pl.spec.layerIndex - 1;
+        const prevState = (layerZeroIdx < activeLayerStates.length && activeLayerStates[layerZeroIdx])
+          ? activeLayerStates[layerZeroIdx]
+          : null;
+        const startsWithTie = pl.tokens.length > 0 && pl.tokens[0].kind === 'tie';
+
+        if (startsWithTie && prevBarLayerCount >= 2 && curBarLayerCount < prevBarLayerCount) {
+          errors.push(
+            `${pl.loc}에서 이전 마디에 괄호 성부가 ${prevBarLayerCount}개 있어 어느 성부를 붙임줄로 잇는지 알 수 없습니다. 빈 성부 자리에 쉼표 행을 넣어 줄 수를 맞춰 주세요.`
+          );
+          nextLayerStates[layerZeroIdx] = null;
+          continue;
+        }
+
+        const layerHasPlusChord = pl.tokens.some((t) => t.kind === 'chord');
+        const prevLayerActive = prevState ? prevState.activeEvents : [];
+        const prevLayerMidi = (startsWithTie && prevState) ? prevState.prevMidi : null;
+        const prevLayerNeedFirstOct = prevState ? Boolean(prevState.requireNextFirstOctave) : false;
+
+        let layerRequireFirstOct = false;
+        let layerFirstOctMsg = `${pl.loc}에서 괄호 성부의 첫 음에는 옥타브를 표기해야 합니다.`;
+        if (!layerHasPlusChord) {
+          if (!startsWithTie) {
+            layerRequireFirstOct = true;
+          } else if (prevLayerNeedFirstOct) {
+            layerRequireFirstOct = true;
+            layerFirstOctMsg = `${pl.loc}에서 화음(+) 행 다음 마디의 첫 음에는 옥타브를 표기해야 합니다.`;
+          }
+        }
+
+        const lRes = processVoiceTokensInBar(
+          pl.tokens,
+          barNum,
+          pl.spec.layerIndex,
+          barStartBeat,
+          prevLayerMidi,
+          prevLayerActive,
+          keyInfo,
+          {
+            locLabel: pl.loc,
+            requireAllOctaves: layerHasPlusChord,
+            requireFirstNoteOctave: layerRequireFirstOct,
+            firstNoteOctaveMsg: layerFirstOctMsg,
+          }
+        );
+
+        let nextLayerNeedFirstOct = false;
+        if (layerHasPlusChord) {
+          nextLayerNeedFirstOct = true;
+        } else if (prevLayerNeedFirstOct && !lRes.encounteredNote) {
+          nextLayerNeedFirstOct = true;
+        }
+
+        nextLayerStates[layerZeroIdx] = {
+          activeEvents: lRes.nextActiveNoteEvents,
+          prevMidi: lRes.nextPrevMidi,
+          requireNextFirstOctave: nextLayerNeedFirstOct,
+        };
+
+        if (lRes.error) {
+          errors.push(lRes.error);
+        } else if (!lRes.totalBeats.eq(barTargetBeats)) {
+          errors.push(`${pl.loc}에서 박자 합산이 맞지 않습니다.`);
+        }
+
+        for (const ev of lRes.events) {
+          events.push(ev);
+        }
+
+        barLayersOut.push({
+          layer_index: pl.spec.layerIndex,
+          line_number: pl.spec.lineNumber,
+          items: lRes.items,
+        });
+      }
+      activeLayerStates = anyLayerTokErr ? [] : nextLayerStates;
+      prevBarLayerCount = curBarLayerCount;
+
+      if (mainHasPlusChord) {
+        requireNextBarFirstOctave = true;
+      } else if (mainRes.encounteredNote) {
+        requireNextBarFirstOctave = false;
       }
 
       barsData.push({
@@ -1179,7 +1725,8 @@
         duration_beats: barTotalBeats.toNumber(),
         is_pickup: isPickupBar,
         is_pickup_complement: isPickupComplementBar,
-        items: barItems,
+        items: mainRes.items,
+        layers: barLayersOut,
       });
     }
 
@@ -1194,6 +1741,8 @@
       throw new MelodyValidationError(summary, errors);
     }
 
+    events.sort((a, b) => (a.start_beat - b.start_beat) || (a.layer_index - b.layer_index) || (b.midi - a.midi));
+
     const totalBeats = cursorBeat.toNumber();
     const secondsPerBeat = 60.0 / tempoInfo.bpm;
     const totalSeconds = totalBeats * secondsPerBeat;
@@ -1206,6 +1755,7 @@
       start_sec: roundTo(ev.start_beat * secondsPerBeat, 5),
       duration_sec: roundTo(ev.duration_beats * secondsPerBeat, 5),
       bar_number: ev.bar_number,
+      layer_index: ev.layer_index,
     }));
 
     return {

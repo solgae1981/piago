@@ -160,20 +160,34 @@
     const sf = parseInt(keyInfo.midi_sf, 10) & 0xFF;
     const mi = parseInt(keyInfo.midi_mi, 10) & 0xFF;
 
+    // layer_index 0 -> Ch 0, layer_index >= 1 -> Ch 2,3,...(Ch 1 반주·Ch 9 드럼 제외)
+    const LAYER_CHANNELS = [0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+    const extraChannels = new Set();
+    for (const ev of songData.events || []) {
+      const lIdx = Math.max(0, parseInt(ev.layer_index || 0, 10));
+      const ch = LAYER_CHANNELS[lIdx % LAYER_CHANNELS.length];
+      if (ch !== 0) extraChannels.add(ch);
+    }
+
     const melodyEvents = [];
     melodyEvents.push([0, 0, metaEvent(0x03, textEncoder.encode(songData.title || ''))]);
     melodyEvents.push([0, 1, metaEvent(0x58, [num, denPow, 24, 8])]);
     melodyEvents.push([0, 2, metaEvent(0x59, [sf, mi])]);
     melodyEvents.push([0, 3, metaEvent(0x51, uint24BE(tempoUs))]);
     melodyEvents.push([0, 4, [0xC0, 0x00]]);
+    for (const ch of Array.from(extraChannels).sort((a, b) => a - b)) {
+      melodyEvents.push([0, 4, [0xC0 | ch, 0x00]]);
+    }
 
     for (const ev of songData.events || []) {
+      const lIdx = Math.max(0, parseInt(ev.layer_index || 0, 10));
+      const ch = LAYER_CHANNELS[lIdx % LAYER_CHANNELS.length];
       const midiNote = Math.max(0, Math.min(127, parseInt(ev.midi, 10)));
       const startTick = Math.round(ev.start_beat * TICKS_PER_QUARTER);
       const durTicks = Math.max(1, Math.round(ev.duration_beats * TICKS_PER_QUARTER));
       const endTick = startTick + durTicks;
-      melodyEvents.push([startTick, 20, [0x90, midiNote, melodyVelocity]]);
-      melodyEvents.push([endTick, 10, [0x80, midiNote, 0]]);
+      melodyEvents.push([startTick, 20, [0x90 | ch, midiNote, melodyVelocity]]);
+      melodyEvents.push([endTick, 10, [0x80 | ch, midiNote, 0]]);
     }
 
     const melodyTrack = packTrack(melodyEvents);
