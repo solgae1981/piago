@@ -98,7 +98,19 @@
 
     .header {
       text-align: center;
-      margin-bottom: 28px;
+      margin-bottom: 26px;
+    }
+
+    /* 상단 피아고 엠블럼 (순수 CSS 가상 요소로 구현해 보이스오버 탐색에 불필요한 요소가 잡히지 않음) */
+    .header::before {
+      content: "";
+      display: block;
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 14px;
+      background: url("./icon.svg") center / contain no-repeat;
+      border-radius: 20px;
+      box-shadow: 0 10px 24px rgba(27, 36, 54, 0.16), 0 2px 6px rgba(27, 36, 54, 0.08);
     }
 
     .badge {
@@ -111,9 +123,9 @@
       font-weight: 700;
       font-size: 0.84rem;
       letter-spacing: 0.02em;
-      padding: 6px 14px;
+      padding: 5px 14px;
       border-radius: 999px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .header h1 {
@@ -706,7 +718,18 @@
       }
 
       .container {
-        padding: 26px 18px 24px;
+        padding: 24px 18px 24px;
+        border-radius: 18px;
+      }
+
+      .header {
+        margin-bottom: 22px;
+      }
+
+      .header::before {
+        width: 76px;
+        height: 76px;
+        margin-bottom: 12px;
         border-radius: 18px;
       }
 
@@ -755,7 +778,7 @@
 <body>
   <main class="container">
     <div class="header" role="presentation">
-      <p class="badge"><span aria-hidden="true">🎹</span> 피아고 (Piago)</p>
+      <p class="badge">피아고 (Piago)</p>
       <h1>텍스트 멜로디·화성풀이 스케치</h1>
       <p id="headerIntroText">멜로디 또는 4성부 화성풀이 텍스트 파일(.txt)을 첨부해 규칙을 검토하고 피아노로 들어본 뒤, 멜로디의 코드 반주 3가지 스타일을 만들거나 시벨리우스 악보(.musicxml)와 미디(.mid)로 저장합니다.</p>
     </div>
