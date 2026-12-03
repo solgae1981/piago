@@ -98,7 +98,7 @@
 
     .header {
       text-align: center;
-      margin-bottom: 26px;
+      margin-bottom: 20px;
     }
 
     /* 상단 피아고 엠블럼 (순수 CSS 가상 요소로 구현해 보이스오버 탐색에 불필요한 요소가 잡히지 않음) */
@@ -143,6 +143,470 @@
       line-height: 1.6;
       max-width: 560px;
       margin: 0 auto;
+    }
+
+    /* 상단 주메뉴 */
+    .main-nav {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      padding: 8px;
+      margin-bottom: 24px;
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+    }
+
+    .nav-btn {
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      background-color: var(--card-bg);
+      color: var(--ink-main);
+      border: 1px solid var(--border-soft);
+      box-shadow: none;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      border-color: #b7c9e6;
+      color: var(--primary);
+    }
+
+    .nav-btn.is-active {
+      background-color: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+      box-shadow: var(--shadow-btn);
+    }
+
+    .nav-btn.is-active:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+      border-color: var(--primary-hover);
+      color: #ffffff;
+    }
+
+    /* 메뉴별 공통 화면 제목 및 안내 카드 */
+    .view-heading {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--ink-strong);
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+      line-height: 1.35;
+    }
+
+    .view-heading:focus {
+      outline: none;
+    }
+
+    .view-heading:focus-visible {
+      outline: 3px solid var(--brass);
+      outline-offset: 4px;
+      border-radius: 6px;
+    }
+
+    .view-lead {
+      color: var(--ink-muted);
+      font-size: 0.94rem;
+      line-height: 1.65;
+      margin-bottom: 20px;
+    }
+
+    .guide-card {
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .guide-card h3 {
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--ink-strong);
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+
+    .guide-card p {
+      font-size: 0.93rem;
+      color: var(--ink-main);
+      line-height: 1.68;
+    }
+
+    .guide-card p + p {
+      margin-top: 8px;
+    }
+
+    .guide-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .guide-list li {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      color: var(--ink-main);
+      line-height: 1.6;
+    }
+
+    .guide-list li strong {
+      display: block;
+      color: var(--primary);
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+
+    .guide-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn-secondary-nav {
+      min-height: 44px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      background-color: var(--card-bg);
+      color: var(--primary);
+      border: 1.5px solid #b7c9e6;
+    }
+
+    .btn-secondary-nav:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .btn-primary-nav {
+      min-height: 44px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      background-color: var(--primary);
+      color: #ffffff;
+      box-shadow: var(--shadow-btn);
+    }
+
+    .btn-primary-nav:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .placeholder-notice {
+      background-color: var(--surface-soft);
+      border: 1.5px dashed var(--border-mid);
+      border-radius: var(--radius-md);
+      padding: 22px 20px;
+      margin-bottom: 16px;
+    }
+
+    .placeholder-notice p {
+      font-size: 0.94rem;
+      color: var(--ink-main);
+      line-height: 1.65;
+      margin-bottom: 14px;
+    }
+
+    /* 텍스트 악보 작성 규칙 화면 */
+    .rules-download-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .rules-download-grid .btn-download-full {
+      grid-column: 1 / -1;
+    }
+
+    .rules-sample-hint {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+
+    .btn-download-rule {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      background-color: var(--card-bg);
+      color: var(--primary);
+      border: 1.5px solid #b7c9e6;
+    }
+
+    .btn-download-rule:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .btn-download-rule.btn-download-full {
+      background-color: #1c2432;
+      color: #ffffff;
+      border-color: #1c2432;
+    }
+
+    .btn-download-rule.btn-download-full:hover:not(:disabled) {
+      background-color: #2c374c;
+      border-color: #2c374c;
+    }
+
+    .rules-switch-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      padding: 8px;
+      margin-bottom: 18px;
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+    }
+
+    .rules-switch-btn {
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      background-color: var(--card-bg);
+      color: var(--ink-main);
+      border: 1px solid var(--border-soft);
+    }
+
+    .rules-switch-btn:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      border-color: #b7c9e6;
+      color: var(--primary);
+    }
+
+    .rules-switch-btn.is-active {
+      background-color: var(--brass);
+      color: #ffffff;
+      border-color: var(--brass);
+      box-shadow: 0 4px 12px rgba(181, 122, 30, 0.22);
+    }
+
+    .rules-switch-btn.is-active:hover:not(:disabled) {
+      background-color: #9b6616;
+      border-color: #9b6616;
+      color: #ffffff;
+    }
+
+    .rules-panel-heading {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--ink-strong);
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .rules-panel-heading:focus {
+      outline: none;
+    }
+
+    .rules-panel-heading:focus-visible {
+      outline: 3px solid var(--brass);
+      outline-offset: 4px;
+      border-radius: 6px;
+    }
+
+    .rules-panel-intro {
+      font-size: 0.92rem;
+      color: var(--ink-muted);
+      line-height: 1.65;
+      margin-bottom: 16px;
+    }
+
+    .rule-card {
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      margin-bottom: 14px;
+    }
+
+    .rule-card h4 {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+
+    .rule-card p {
+      font-size: 0.92rem;
+      color: var(--ink-main);
+      line-height: 1.68;
+      margin-bottom: 8px;
+    }
+
+    .rule-card p:last-child {
+      margin-bottom: 0;
+    }
+
+    .rules-bullet-list {
+      margin: 6px 0 0 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .rules-bullet-list li {
+      font-size: 0.92rem;
+      color: var(--ink-main);
+      line-height: 1.65;
+    }
+
+    .rules-note-text {
+      margin-top: 10px;
+      padding: 10px 13px;
+      border-radius: 10px;
+      background-color: var(--brass-soft);
+      border: 1px solid var(--brass-border);
+      font-size: 0.89rem;
+      color: #6b460a;
+      line-height: 1.6;
+    }
+
+    .rules-example-label {
+      margin-top: 12px;
+      margin-bottom: 6px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .rules-example-code {
+      margin-top: 4px;
+      margin-bottom: 10px;
+      padding: 13px 15px;
+      border-radius: 10px;
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-mid);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9rem;
+      line-height: 1.65;
+      color: var(--ink-strong);
+      overflow-x: auto;
+      white-space: pre;
+      tab-size: 4;
+    }
+
+    /* 텍스트 악보 샘플 화면 */
+    .sample-group {
+      margin-bottom: 24px;
+    }
+
+    .sample-group:last-of-type {
+      margin-bottom: 14px;
+    }
+
+    .sample-group-heading {
+      font-size: 1.06rem;
+      font-weight: 800;
+      color: var(--ink-strong);
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .sample-group-desc {
+      font-size: 0.91rem;
+      color: var(--ink-muted);
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+
+    .sample-card {
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      margin-bottom: 12px;
+    }
+
+    .sample-card h4 {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .sample-summary {
+      font-size: 0.92rem;
+      color: var(--ink-main);
+      line-height: 1.6;
+      margin-bottom: 6px;
+    }
+
+    .sample-rules-tag {
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+      line-height: 1.55;
+      margin-bottom: 14px;
+    }
+
+    .sample-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .sample-actions .btn-sample-attach {
+      grid-column: 1 / -1;
+      background-color: var(--primary);
+      color: #ffffff;
+      box-shadow: var(--shadow-btn);
+      min-height: 46px;
+      font-size: 0.94rem;
+    }
+
+    .sample-actions .btn-sample-attach:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-sample-sub {
+      min-height: 42px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      background-color: var(--card-bg);
+      color: var(--ink-main);
+      border: 1px solid var(--border-mid);
+    }
+
+    .btn-sample-sub:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-sample-sub.is-open {
+      background-color: var(--brass-soft);
+      border-color: var(--brass);
+      color: #6b460a;
+    }
+
+    .sample-preview {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border-mid);
     }
 
     /* 파일 정보 카드 */
@@ -320,6 +784,16 @@
       color: var(--ink-strong);
       margin-bottom: 12px;
       letter-spacing: -0.015em;
+    }
+
+    .song-info-card h2:focus {
+      outline: none;
+    }
+
+    .song-info-card h2:focus-visible {
+      outline: 3px solid var(--brass);
+      outline-offset: 4px;
+      border-radius: 6px;
     }
 
     .song-meta-list {
@@ -748,7 +1222,10 @@
 
       .harmony-panel,
       .harmony-results,
-      .song-info-card {
+      .song-info-card,
+      .guide-card,
+      .rule-card,
+      .sample-card {
         padding: 16px 15px;
       }
     }
@@ -756,11 +1233,21 @@
     @media (max-width: 480px) {
       .song-meta-list,
       .voice-check-grid,
-      .save-controls {
+      .save-controls,
+      .guide-actions,
+      .rules-download-grid,
+      .rules-switch-bar,
+      .sample-actions {
         grid-template-columns: 1fr;
       }
 
       .player-controls {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .main-nav {
         grid-template-columns: 1fr;
       }
     }
@@ -780,17 +1267,37 @@
     <div class="header" role="presentation">
       <p class="badge">피아고 (Piago)</p>
       <h1>텍스트 멜로디·화성풀이 스케치</h1>
-      <p id="headerIntroText">멜로디 또는 4성부 화성풀이 텍스트 파일(.txt)을 첨부해 규칙을 검토하고 피아노로 들어본 뒤, 멜로디의 코드 반주 3가지 스타일을 만들거나 시벨리우스 악보(.musicxml)와 미디(.mid)로 저장합니다.</p>
     </div>
 
-    <!-- 숨겨진 텍스트 파일 업로드 Input -->
-    <input
-      type="file"
-      id="melodyFileInput"
-      accept=".txt,text/plain"
-      aria-hidden="true"
-      tabindex="-1"
-    />
+    <!-- 상단 주메뉴 -->
+    <nav class="main-nav" aria-label="주메뉴">
+      <button type="button" class="nav-btn is-active" data-view="main" aria-current="page">
+        피아고 사용하기
+      </button>
+      <button type="button" class="nav-btn" data-view="intro">
+        피아고를 소개합니다
+      </button>
+      <button type="button" class="nav-btn" data-view="rules">
+        텍스트 악보의 작성 규칙
+      </button>
+      <button type="button" class="nav-btn" data-view="samples">
+        텍스트 악보 샘플
+      </button>
+    </nav>
+
+    <!-- 1. 피아고 사용하기 (기본 메인 화면) -->
+    <div id="viewMain" role="presentation">
+      <h2 id="mainViewHeading" class="view-heading" tabindex="-1">피아고 사용하기</h2>
+      <p id="headerIntroText" class="view-lead">멜로디 또는 4성부 화성풀이 텍스트 파일(.txt)을 첨부해 규칙을 검토하고 피아노로 들어본 뒤, 멜로디의 코드 반주 3가지 스타일을 만들거나 시벨리우스 악보(.musicxml)와 미디(.mid)로 저장합니다.</p>
+
+      <!-- 숨겨진 텍스트 파일 업로드 Input -->
+      <input
+        type="file"
+        id="melodyFileInput"
+        accept=".txt,text/plain"
+        aria-hidden="true"
+        tabindex="-1"
+      />
 
     <!-- 첨부된 파일 표시 박스 -->
     <div id="fileBox" class="file-box" role="presentation">
@@ -812,7 +1319,7 @@
     <!-- 검증 통과 후 표시되는 곡 정보, 재생, 코드 반주 생성 및 저장 -->
     <div id="playerSection" class="player-section" role="presentation" hidden>
       <div class="song-info-card" role="presentation">
-        <h2 id="songTitleHeading">곡 정보</h2>
+        <h2 id="songTitleHeading" tabindex="-1">곡 정보</h2>
         <ul id="melodyMetaList" class="song-meta-list">
           <li><strong>조성:</strong><span id="metaKey">-</span></li>
           <li><strong>박자:</strong><span id="metaTimeSig">-</span></li>
@@ -970,6 +1477,152 @@
         </div>
       </div>
     </div>
+    </div>
+
+    <!-- 2. 피아고를 소개합니다 -->
+    <div id="viewIntro" role="presentation" hidden>
+      <h2 id="introViewHeading" class="view-heading" tabindex="-1">피아고를 소개합니다</h2>
+      <p class="view-lead">
+        피아고(Piago)는 시각장애인 작곡 입문자를 비롯해 복잡한 악보 사보 프로그램이 부담스러운 누구나, 익숙한 일반 텍스트 파일(.txt)만으로 멜로디와 화성을 스케치하고 피아노 소리로 바로 확인해 볼 수 있도록 만든 웹 프로그램입니다.
+      </p>
+
+      <div class="guide-card" role="presentation">
+        <h3>피아고로 할 수 있는 일</h3>
+        <ul class="guide-list">
+          <li>
+            <strong>텍스트 멜로디 검토 및 피아노 청취</strong>
+            간단한 텍스트 표기 규칙으로 작성한 멜로디(.txt)의 박자·음정 오류를 자동 검토하고, 별도 악기 설치 없이 어쿠스틱 그랜드 피아노 음색으로 들어볼 수 있습니다. 원하는 마디부터 메트로놈과 함께 재생할 수도 있습니다.
+          </li>
+          <li>
+            <strong>코드 반주 3가지 스타일 자동 생성</strong>
+            작성한 멜로디에 어울리는 주3화음·부3화음·논다이아토닉 코드 반주를 3가지 스타일로 자동 제안합니다. 선택한 반주와 함께 들어보고, 마디별 코드 진행을 텍스트 파일로 저장해 차분히 확인할 수 있습니다.
+          </li>
+          <li>
+            <strong>4성부 화성풀이(성부풀이) 청취</strong>
+            소프라노·알토·테너·베이스 4성부로 작성한 화성풀이 텍스트 파일을 불러와, 전체 화음이나 원하는 성부만 골라 들으며 진행을 점검할 수 있습니다.
+          </li>
+          <li>
+            <strong>사보 프로그램 파일 및 미디 파일 저장</strong>
+            검토를 마친 멜로디, 코드 반주, 4성부 화성풀이를 MusicXML(.musicxml)과 표준 미디 파일(.mid)로 저장할 수 있습니다. MusicXML은 시벨리우스(Sibelius), 뮤즈스코어(MuseScore), 도리코(Dorico), 피날레(Finale) 등 주요 사보 프로그램들 사이에서 폭넓게 호환되는 표준 악보 파일 형식입니다.
+          </li>
+        </ul>
+      </div>
+
+      <div class="guide-card" role="presentation">
+        <h3>처음이신 분을 위한 시작 안내</h3>
+        <p>
+          텍스트 악보 작성 규칙을 처음부터 모두 외우지 않아도 괜찮습니다. 먼저 '텍스트 악보 샘플'에서 완성된 샘플을 피아고에 바로 첨부해 소리와 코드 반주를 체험해 보신 뒤, '텍스트 악보의 작성 규칙'에서 기본규칙부터 차근차근 익혀 보시는 것을 추천합니다.
+        </p>
+        <div class="guide-actions" role="presentation">
+          <button type="button" class="btn-primary-nav" data-jump-view="samples">
+            텍스트 악보 샘플 둘러보기
+          </button>
+          <button type="button" class="btn-secondary-nav" data-jump-view="rules">
+            텍스트 악보의 작성 규칙 보기
+          </button>
+        </div>
+      </div>
+
+      <div class="guide-card" role="presentation">
+        <h3>문의 및 의견 보내기</h3>
+        <p>
+          피아고는 '솔개의 공방'에서 교육 및 학습 목적으로 누구나 자유롭게 사용할 수 있도록 제작했습니다.
+        </p>
+        <p>
+          사용 중 궁금한 점, 개선 제안, 오류 제보 등 개발자에게 보내실 의견이 있으시면 이 페이지 맨 아래에 있는 '문의 메일 주소 복사' 버튼을 눌러 이메일 주소를 복사한 뒤 편하게 연락해 주세요.
+        </p>
+      </div>
+    </div>
+
+    <!-- 3. 텍스트 악보의 작성 규칙 -->
+    <div id="viewRules" role="presentation" hidden>
+      <h2 id="rulesViewHeading" class="view-heading" tabindex="-1">텍스트 악보의 작성 규칙</h2>
+      <p class="view-lead">
+        피아고에 첨부할 텍스트 악보(.txt) 작성 방법을 기본규칙과 심화규칙으로 나누어 정리했습니다. 처음에는 기본규칙만으로 단선율 멜로디를 작성해 보시고, 익숙해진 뒤 심화규칙을 살펴보시면 부담 없이 익히실 수 있습니다.
+      </p>
+
+      <div class="guide-card" role="presentation">
+        <h3>텍스트 파일(.txt)로 내려받기</h3>
+        <p>
+          원하시는 규칙을 일반 텍스트 파일(.txt)로 내려받아 평소 쓰시는 문서 편집기나 점자정보단말기 등에서 차분하게 읽어보실 수 있습니다.
+        </p>
+        <div class="rules-download-grid" role="presentation">
+          <button type="button" id="downloadBasicRulesBtn" class="btn-download-rule">
+            <span aria-hidden="true">📄</span> 기본규칙 다운로드 (.txt)
+          </button>
+          <button type="button" id="downloadAdvancedRulesBtn" class="btn-download-rule">
+            <span aria-hidden="true">📄</span> 심화규칙 다운로드 (.txt)
+          </button>
+          <button type="button" id="downloadFullRulesBtn" class="btn-download-rule btn-download-full">
+            <span aria-hidden="true">📚</span> 전체 규칙 합본 다운로드 (.txt)
+          </button>
+        </div>
+        <p id="rulesDownloadFeedback" class="footer-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+        <p class="rules-sample-hint">
+          실제로 작성된 텍스트 파일의 샘플은 '텍스트 악보 샘플' 페이지에서 확인하거나 다운받을 수 있습니다.
+        </p>
+      </div>
+
+      <div class="rules-switch-bar" role="presentation">
+        <button type="button" id="rulesTabBasicBtn" class="rules-switch-btn is-active" data-rules-level="basic" aria-pressed="true">
+          기본규칙 보기
+        </button>
+        <button type="button" id="rulesTabAdvancedBtn" class="rules-switch-btn" data-rules-level="advanced" aria-pressed="false">
+          심화규칙 보기
+        </button>
+      </div>
+
+      <!-- 기본규칙 패널 -->
+      <div id="rulesBasicPanel" role="presentation">
+        <h3 id="rulesBasicHeading" class="rules-panel-heading" tabindex="-1">기본규칙 — 처음 시작하는 단선율 멜로디</h3>
+        <p id="rulesBasicIntro" class="rules-panel-intro"></p>
+        <div id="rulesBasicList" role="presentation"></div>
+        <div class="guide-actions" role="presentation">
+          <button type="button" class="btn-primary-nav" data-rules-jump="advanced">
+            심화규칙 이어서 보기
+          </button>
+          <button type="button" class="btn-secondary-nav" data-jump-view="samples">
+            텍스트 악보 샘플 둘러보기
+          </button>
+        </div>
+      </div>
+
+      <!-- 심화규칙 패널 -->
+      <div id="rulesAdvancedPanel" role="presentation" hidden>
+        <h3 id="rulesAdvancedHeading" class="rules-panel-heading" tabindex="-1">심화규칙 — 못갖춘마디·화음·3연음·박 구분·4성부 화성풀이</h3>
+        <p id="rulesAdvancedIntro" class="rules-panel-intro"></p>
+        <div id="rulesAdvancedList" role="presentation"></div>
+        <div class="guide-actions" role="presentation">
+          <button type="button" class="btn-secondary-nav" data-rules-jump="basic">
+            기본규칙 다시 보기
+          </button>
+          <button type="button" class="btn-primary-nav" data-jump-view="samples">
+            텍스트 악보 샘플 둘러보기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 텍스트 악보 샘플 -->
+    <div id="viewSamples" role="presentation" hidden>
+      <h2 id="samplesViewHeading" class="view-heading" tabindex="-1">텍스트 악보 샘플</h2>
+      <p class="view-lead">
+        작성 규칙을 모두 익히기 전이라도 완성된 샘플로 피아고를 먼저 체감해 보실 수 있습니다. 각 샘플의 텍스트 악보를 펼쳐서 확인하거나 파일(.txt)로 내려받을 수 있으며, '피아고에게 첨부해보기' 버튼을 누르면 해당 샘플이 바로 첨부되면서 피아고 메인 화면으로 전환됩니다.
+      </p>
+
+      <p id="samplesFeedback" class="footer-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+
+      <div id="samplesContainer" role="presentation"></div>
+
+      <div class="guide-actions" role="presentation">
+        <button type="button" class="btn-secondary-nav" data-jump-view="rules">
+          텍스트 악보의 작성 규칙 보기
+        </button>
+        <button type="button" class="btn-secondary-nav" data-jump-view="main">
+          피아고 사용하기 화면으로 이동
+        </button>
+      </div>
+    </div>
 
     <!-- 하단 프로그램 정보·문의 및 피아노 음원 출처 -->
     <footer class="site-footer">
@@ -1006,6 +1659,8 @@
   <script src="./js/harmonizer.js"></script>
   <script src="./js/midi_builder.js"></script>
   <script src="./js/musicxml_builder.js"></script>
+  <script src="./js/rules_data.js"></script>
+  <script src="./js/samples_data.js"></script>
 
   <script>
     const melodyFileInput = document.getElementById('melodyFileInput');
@@ -1909,6 +2564,89 @@
       melodyFileInput.click();
     });
 
+    function loadParsedTextSource(text, normalizedName, options = {}) {
+      const { isSample = false } = options;
+      const songData = window.PiagoParser.parseMelodyText(text);
+
+      currentSong = songData;
+      currentSourceFilenameStem = normalizedName.replace(/\.txt$/i, '');
+      fileBox.classList.add('has-file');
+      fileNameDisplay.textContent = normalizedName;
+      songTitleHeading.textContent = currentSong.title;
+
+      if (currentSong.mode === 'harmony_exercise') {
+        melodyMetaList.hidden = true;
+        harmonyMetaList.hidden = false;
+        melodyOnlyControls.hidden = true;
+        harmonyExerciseControls.hidden = false;
+
+        metaHarmonyTempo.textContent = currentSong.tempo.display_name;
+        metaHarmonyLength.textContent = `${currentSong.total_beats_text} (약 ${currentSong.total_seconds}초)`;
+        metaHarmonyNotes.textContent = `총 ${currentSong.total_notes}음`;
+
+        (currentSong.voices || []).forEach((v) => {
+          const voiceText = `${v.label} (${v.note_count}음 · ${v.total_beats_text})`;
+          if (voiceCheckboxes[v.id]) {
+            voiceCheckboxes[v.id].checked = true;
+            voiceCheckboxes[v.id].setAttribute('aria-label', voiceText);
+          }
+          if (voiceLabels[v.id]) {
+            voiceLabels[v.id].textContent = voiceText;
+          }
+        });
+
+        if (currentSong.length_mismatch && currentSong.length_warning) {
+          harmonyLengthWarning.textContent = currentSong.length_warning;
+          harmonyLengthWarning.hidden = false;
+        } else {
+          harmonyLengthWarning.textContent = '';
+          harmonyLengthWarning.hidden = true;
+        }
+
+        saveTargetHint.textContent = '';
+        saveTargetHint.hidden = true;
+        playerSection.hidden = false;
+        syncPlayStopButtons();
+        syncCheckedCardStyles();
+
+        const prefix = isSample ? '샘플 첨부 완료' : '화성풀이 검토 완료';
+        const baseDoneMsg = `${prefix} (${currentSong.title} · 4성부 · ${currentSong.tempo.label} · ${currentSong.total_beats_text}) - 재생할 성부를 선택해 화음을 들어보세요.`;
+        setStatus(
+          'done',
+          currentSong.length_mismatch && currentSong.length_warning
+            ? `${baseDoneMsg} ${currentSong.length_warning}`
+            : baseDoneMsg
+        );
+      } else {
+        melodyMetaList.hidden = false;
+        harmonyMetaList.hidden = true;
+        melodyOnlyControls.hidden = false;
+        harmonyExerciseControls.hidden = true;
+        harmonyLengthWarning.textContent = '';
+        harmonyLengthWarning.hidden = true;
+
+        metaKey.textContent = currentSong.key.display_name;
+        metaTimeSig.textContent = currentSong.time_signature.display_name;
+        metaTempo.textContent = currentSong.tempo.display_name;
+        metaBars.textContent = currentSong.has_pickup
+          ? `총 ${currentSong.total_bars}마디 (못갖춘마디 포함 · ${currentSong.total_notes}음)`
+          : `총 ${currentSong.total_bars}마디 (${currentSong.total_notes}음)`;
+
+        populateStartBarOptions(currentSong.total_bars, Boolean(currentSong.has_pickup));
+        saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
+        saveTargetHint.hidden = false;
+        playerSection.hidden = false;
+        syncPlayStopButtons();
+        syncCheckedCardStyles();
+
+        const prefix = isSample ? '샘플 첨부 완료' : '검토 완료';
+        setStatus(
+          'done',
+          `${prefix} (${currentSong.title} · ${currentSong.key.korean_name} · ${currentSong.time_signature.korean_label} · ${currentSong.tempo.label} · 총 ${currentSong.total_bars}마디) - 멜로디를 들어보거나 아래에서 코드 반주를 만들어 보세요.`
+        );
+      }
+    }
+
     melodyFileInput.addEventListener('change', async (event) => {
       const file = event.target.files && event.target.files[0];
       if (!file) {
@@ -1945,83 +2683,7 @@
       try {
         const arrBuf = await file.arrayBuffer();
         const text = window.PiagoParser.decodeTextBytes(new Uint8Array(arrBuf));
-        const songData = window.PiagoParser.parseMelodyText(text);
-
-        currentSong = songData;
-        currentSourceFilenameStem = normalizedName.replace(/\.txt$/i, '');
-        fileBox.classList.add('has-file');
-        fileNameDisplay.textContent = normalizedName;
-        songTitleHeading.textContent = currentSong.title;
-
-        if (currentSong.mode === 'harmony_exercise') {
-          melodyMetaList.hidden = true;
-          harmonyMetaList.hidden = false;
-          melodyOnlyControls.hidden = true;
-          harmonyExerciseControls.hidden = false;
-
-          metaHarmonyTempo.textContent = currentSong.tempo.display_name;
-          metaHarmonyLength.textContent = `${currentSong.total_beats_text} (약 ${currentSong.total_seconds}초)`;
-          metaHarmonyNotes.textContent = `총 ${currentSong.total_notes}음`;
-
-          (currentSong.voices || []).forEach((v) => {
-            const voiceText = `${v.label} (${v.note_count}음 · ${v.total_beats_text})`;
-            if (voiceCheckboxes[v.id]) {
-              voiceCheckboxes[v.id].checked = true;
-              voiceCheckboxes[v.id].setAttribute('aria-label', voiceText);
-            }
-            if (voiceLabels[v.id]) {
-              voiceLabels[v.id].textContent = voiceText;
-            }
-          });
-
-          if (currentSong.length_mismatch && currentSong.length_warning) {
-            harmonyLengthWarning.textContent = currentSong.length_warning;
-            harmonyLengthWarning.hidden = false;
-          } else {
-            harmonyLengthWarning.textContent = '';
-            harmonyLengthWarning.hidden = true;
-          }
-
-          saveTargetHint.textContent = '';
-          saveTargetHint.hidden = true;
-          playerSection.hidden = false;
-          syncPlayStopButtons();
-          syncCheckedCardStyles();
-
-          const baseDoneMsg = `화성풀이 검토 완료 (${currentSong.title} · 4성부 · ${currentSong.tempo.label} · ${currentSong.total_beats_text}) - 재생할 성부를 선택해 화음을 들어보세요.`;
-          setStatus(
-            'done',
-            currentSong.length_mismatch && currentSong.length_warning
-              ? `${baseDoneMsg} ${currentSong.length_warning}`
-              : baseDoneMsg
-          );
-        } else {
-          melodyMetaList.hidden = false;
-          harmonyMetaList.hidden = true;
-          melodyOnlyControls.hidden = false;
-          harmonyExerciseControls.hidden = true;
-          harmonyLengthWarning.textContent = '';
-          harmonyLengthWarning.hidden = true;
-
-          metaKey.textContent = currentSong.key.display_name;
-          metaTimeSig.textContent = currentSong.time_signature.display_name;
-          metaTempo.textContent = currentSong.tempo.display_name;
-          metaBars.textContent = currentSong.has_pickup
-            ? `총 ${currentSong.total_bars}마디 (못갖춘마디 포함 · ${currentSong.total_notes}음)`
-            : `총 ${currentSong.total_bars}마디 (${currentSong.total_notes}음)`;
-
-          populateStartBarOptions(currentSong.total_bars, Boolean(currentSong.has_pickup));
-          saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
-          saveTargetHint.hidden = false;
-          playerSection.hidden = false;
-          syncPlayStopButtons();
-          syncCheckedCardStyles();
-
-          setStatus(
-            'done',
-            `검토 완료 (${currentSong.title} · ${currentSong.key.korean_name} · ${currentSong.time_signature.korean_label} · ${currentSong.tempo.label} · 총 ${currentSong.total_bars}마디) - 멜로디를 들어보거나 아래에서 코드 반주를 만들어 보세요.`
-          );
-        }
+        loadParsedTextSource(text, normalizedName, { isSample: false });
       } catch (err) {
         clearLoadedSong();
         if (err && err.name === 'MelodyValidationError') {
@@ -2341,6 +3003,473 @@
         }
       });
     }
+
+    // 상단 주메뉴 및 단일 페이지 화면 전환
+    const VIEW_CONFIG = {
+      main: {
+        panel: document.getElementById('viewMain'),
+        heading: document.getElementById('mainViewHeading'),
+      },
+      intro: {
+        panel: document.getElementById('viewIntro'),
+        heading: document.getElementById('introViewHeading'),
+      },
+      rules: {
+        panel: document.getElementById('viewRules'),
+        heading: document.getElementById('rulesViewHeading'),
+      },
+      samples: {
+        panel: document.getElementById('viewSamples'),
+        heading: document.getElementById('samplesViewHeading'),
+      },
+    };
+    const navButtons = Array.from(document.querySelectorAll('.nav-btn[data-view]'));
+    const jumpViewButtons = Array.from(document.querySelectorAll('[data-jump-view]'));
+    let currentViewName = 'main';
+
+    function resolveViewFromHash() {
+      const hash = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+      return Object.prototype.hasOwnProperty.call(VIEW_CONFIG, hash) ? hash : 'main';
+    }
+
+    function switchView(viewName, options = {}) {
+      const targetView = Object.prototype.hasOwnProperty.call(VIEW_CONFIG, viewName) ? viewName : 'main';
+      const { moveFocus = true, updateHash = true } = options;
+
+      Object.entries(VIEW_CONFIG).forEach(([key, config]) => {
+        if (!config.panel) return;
+        config.panel.hidden = key !== targetView;
+      });
+
+      navButtons.forEach((btn) => {
+        const isCurrent = btn.dataset.view === targetView;
+        btn.classList.toggle('is-active', isCurrent);
+        if (isCurrent) {
+          btn.setAttribute('aria-current', 'page');
+        } else {
+          btn.removeAttribute('aria-current');
+        }
+      });
+
+      currentViewName = targetView;
+
+      if (updateHash) {
+        const nextHash = targetView === 'main' ? '' : `#${targetView}`;
+        const currentHash = window.location.hash || '';
+        if (currentHash !== nextHash) {
+          try {
+            if (nextHash) {
+              history.pushState(null, '', nextHash);
+            } else {
+              history.pushState(null, '', window.location.pathname + window.location.search);
+            }
+          } catch (_err) {
+            if (nextHash) {
+              window.location.hash = nextHash;
+            }
+          }
+        }
+      }
+
+      if (moveFocus) {
+        const headingEl = VIEW_CONFIG[targetView] && VIEW_CONFIG[targetView].heading;
+        if (headingEl) {
+          headingEl.focus();
+        }
+      }
+    }
+
+    navButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchView(btn.dataset.view, { moveFocus: true, updateHash: true });
+      });
+    });
+
+    jumpViewButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchView(btn.dataset.jumpView, { moveFocus: true, updateHash: true });
+      });
+    });
+
+    window.addEventListener('hashchange', () => {
+      const nextView = resolveViewFromHash();
+      if (nextView !== currentViewName) {
+        switchView(nextView, { moveFocus: true, updateHash: false });
+      }
+    });
+
+    window.addEventListener('popstate', () => {
+      const nextView = resolveViewFromHash();
+      if (nextView !== currentViewName) {
+        switchView(nextView, { moveFocus: true, updateHash: false });
+      }
+    });
+
+    switchView(resolveViewFromHash(), { moveFocus: false, updateHash: false });
+
+    // 텍스트 악보 작성 규칙 화면 (기본규칙 / 심화규칙 렌더링, 전환 및 .txt 다운로드)
+    const rulesBasicPanel = document.getElementById('rulesBasicPanel');
+    const rulesAdvancedPanel = document.getElementById('rulesAdvancedPanel');
+    const rulesBasicHeading = document.getElementById('rulesBasicHeading');
+    const rulesAdvancedHeading = document.getElementById('rulesAdvancedHeading');
+    const rulesBasicIntro = document.getElementById('rulesBasicIntro');
+    const rulesAdvancedIntro = document.getElementById('rulesAdvancedIntro');
+    const rulesBasicList = document.getElementById('rulesBasicList');
+    const rulesAdvancedList = document.getElementById('rulesAdvancedList');
+    const rulesLevelButtons = Array.from(document.querySelectorAll('.rules-switch-btn[data-rules-level]'));
+    const rulesJumpButtons = Array.from(document.querySelectorAll('[data-rules-jump]'));
+    const downloadBasicRulesBtn = document.getElementById('downloadBasicRulesBtn');
+    const downloadAdvancedRulesBtn = document.getElementById('downloadAdvancedRulesBtn');
+    const downloadFullRulesBtn = document.getElementById('downloadFullRulesBtn');
+    const rulesDownloadFeedback = document.getElementById('rulesDownloadFeedback');
+
+    let rulesFeedbackShowTimer = null;
+    let rulesFeedbackHideTimer = null;
+
+    function showRulesDownloadFeedback(message) {
+      if (!rulesDownloadFeedback) return;
+      if (rulesFeedbackShowTimer !== null) {
+        window.clearTimeout(rulesFeedbackShowTimer);
+        rulesFeedbackShowTimer = null;
+      }
+      if (rulesFeedbackHideTimer !== null) {
+        window.clearTimeout(rulesFeedbackHideTimer);
+        rulesFeedbackHideTimer = null;
+      }
+      rulesDownloadFeedback.textContent = '';
+      rulesDownloadFeedback.hidden = false;
+
+      rulesFeedbackShowTimer = window.setTimeout(() => {
+        rulesDownloadFeedback.textContent = message;
+        rulesFeedbackShowTimer = null;
+      }, 40);
+
+      rulesFeedbackHideTimer = window.setTimeout(() => {
+        rulesDownloadFeedback.textContent = '';
+        rulesDownloadFeedback.hidden = true;
+        rulesFeedbackHideTimer = null;
+      }, 5000);
+    }
+
+    function renderRuleSections(containerEl, sections) {
+      if (!containerEl || !Array.isArray(sections)) return;
+      containerEl.textContent = '';
+      sections.forEach((sec) => {
+        const card = document.createElement('div');
+        card.className = 'rule-card';
+        card.setAttribute('role', 'presentation');
+
+        const titleEl = document.createElement('h4');
+        titleEl.textContent = sec.title;
+        card.appendChild(titleEl);
+
+        if (Array.isArray(sec.paragraphs)) {
+          sec.paragraphs.forEach((text) => {
+            const p = document.createElement('p');
+            p.textContent = text;
+            card.appendChild(p);
+          });
+        }
+
+        const appendExample = () => {
+          if (!sec.exampleCode) return;
+          const label = document.createElement('p');
+          label.className = 'rules-example-label';
+          label.textContent = sec.exampleLabel || '작성 예시';
+          card.appendChild(label);
+
+          const pre = document.createElement('pre');
+          pre.className = 'rules-example-code';
+          pre.textContent = sec.exampleCode;
+          card.appendChild(pre);
+        };
+
+        if (sec.exampleFirst) {
+          appendExample();
+        }
+
+        if (Array.isArray(sec.items) && sec.items.length > 0) {
+          const ul = document.createElement('ul');
+          ul.className = 'rules-bullet-list';
+          sec.items.forEach((itemText) => {
+            const li = document.createElement('li');
+            li.textContent = itemText;
+            ul.appendChild(li);
+          });
+          card.appendChild(ul);
+        }
+
+        if (Array.isArray(sec.notes) && sec.notes.length > 0) {
+          sec.notes.forEach((noteText) => {
+            const noteEl = document.createElement('p');
+            noteEl.className = 'rules-note-text';
+            noteEl.textContent = `참고: ${noteText}`;
+            card.appendChild(noteEl);
+          });
+        }
+
+        if (!sec.exampleFirst) {
+          appendExample();
+        }
+
+        containerEl.appendChild(card);
+      });
+    }
+
+    function switchRulesLevel(level, moveFocus = true) {
+      const target = level === 'advanced' ? 'advanced' : 'basic';
+      if (rulesBasicPanel) rulesBasicPanel.hidden = target !== 'basic';
+      if (rulesAdvancedPanel) rulesAdvancedPanel.hidden = target !== 'advanced';
+
+      rulesLevelButtons.forEach((btn) => {
+        const isCurrent = btn.dataset.rulesLevel === target;
+        btn.classList.toggle('is-active', isCurrent);
+        btn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
+      });
+
+      if (moveFocus) {
+        const headingEl = target === 'advanced' ? rulesAdvancedHeading : rulesBasicHeading;
+        if (headingEl) {
+          headingEl.focus();
+        }
+      }
+    }
+
+    function downloadRulesTextFile(kind) {
+      const data = window.PiagoRulesData;
+      if (!data) return;
+
+      let filename;
+      let content;
+      let label;
+      if (kind === 'basic') {
+        filename = data.basicMeta.filename;
+        content = data.getBasicText();
+        label = '기본규칙';
+      } else if (kind === 'advanced') {
+        filename = data.advancedMeta.filename;
+        content = data.getAdvancedText();
+        label = '심화규칙';
+      } else {
+        filename = data.fullFilename;
+        content = data.getFullText();
+        label = '전체 규칙 합본';
+      }
+
+      const bytes = new TextEncoder().encode(content);
+      triggerBrowserDownload(bytes, filename, 'text/plain;charset=utf-8');
+      showRulesDownloadFeedback(`${label} 텍스트 파일(${filename}) 다운로드를 시작했습니다.`);
+    }
+
+    if (window.PiagoRulesData) {
+      if (rulesBasicHeading) rulesBasicHeading.textContent = window.PiagoRulesData.basicMeta.heading;
+      if (rulesBasicIntro) rulesBasicIntro.textContent = window.PiagoRulesData.basicMeta.intro;
+      if (rulesAdvancedHeading) rulesAdvancedHeading.textContent = window.PiagoRulesData.advancedMeta.heading;
+      if (rulesAdvancedIntro) rulesAdvancedIntro.textContent = window.PiagoRulesData.advancedMeta.intro;
+
+      renderRuleSections(rulesBasicList, window.PiagoRulesData.basicSections);
+      renderRuleSections(rulesAdvancedList, window.PiagoRulesData.advancedSections);
+    }
+
+    rulesLevelButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchRulesLevel(btn.dataset.rulesLevel, true);
+      });
+    });
+
+    rulesJumpButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchRulesLevel(btn.dataset.rulesJump, true);
+      });
+    });
+
+    if (downloadBasicRulesBtn) {
+      downloadBasicRulesBtn.addEventListener('click', () => downloadRulesTextFile('basic'));
+    }
+    if (downloadAdvancedRulesBtn) {
+      downloadAdvancedRulesBtn.addEventListener('click', () => downloadRulesTextFile('advanced'));
+    }
+    if (downloadFullRulesBtn) {
+      downloadFullRulesBtn.addEventListener('click', () => downloadRulesTextFile('full'));
+    }
+
+    // 텍스트 악보 샘플 화면 (열람 · 다운로드 · '피아고에게 첨부해보기' 연동)
+    const samplesContainer = document.getElementById('samplesContainer');
+    const samplesFeedback = document.getElementById('samplesFeedback');
+    let samplesFeedbackShowTimer = null;
+    let samplesFeedbackHideTimer = null;
+
+    function showSamplesFeedback(message) {
+      if (!samplesFeedback) return;
+      if (samplesFeedbackShowTimer !== null) {
+        window.clearTimeout(samplesFeedbackShowTimer);
+        samplesFeedbackShowTimer = null;
+      }
+      if (samplesFeedbackHideTimer !== null) {
+        window.clearTimeout(samplesFeedbackHideTimer);
+        samplesFeedbackHideTimer = null;
+      }
+      samplesFeedback.textContent = '';
+      samplesFeedback.hidden = false;
+
+      samplesFeedbackShowTimer = window.setTimeout(() => {
+        samplesFeedback.textContent = message;
+        samplesFeedbackShowTimer = null;
+      }, 40);
+
+      samplesFeedbackHideTimer = window.setTimeout(() => {
+        samplesFeedback.textContent = '';
+        samplesFeedback.hidden = true;
+        samplesFeedbackHideTimer = null;
+      }, 5000);
+    }
+
+    function attachSampleToPiago(sample) {
+      if (!sample || isServerStopped) return;
+
+      ensureAudioContext();
+      stopPlayback(false);
+      playerSection.hidden = true;
+      resetHarmonyUI();
+
+      try {
+        loadParsedTextSource(sample.text, sample.filename, { isSample: true });
+        switchView('main', { moveFocus: false, updateHash: true });
+        if (songTitleHeading) {
+          songTitleHeading.focus();
+          songTitleHeading.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } catch (err) {
+        clearLoadedSong();
+        switchView('main', { moveFocus: true, updateHash: true });
+        if (err && err.name === 'MelodyValidationError') {
+          showValidationAlert(err.message);
+        } else {
+          console.error(err);
+          showValidationAlert(`샘플을 불러오는 중 오류가 발생했습니다: ${err.message || err}`);
+        }
+      }
+    }
+
+    function downloadSampleTextFile(sample) {
+      if (!sample) return;
+      const content = `${sample.text}\n`;
+      const bytes = new TextEncoder().encode(content);
+      triggerBrowserDownload(bytes, sample.filename, 'text/plain;charset=utf-8');
+      showSamplesFeedback(`샘플 텍스트 파일(${sample.filename}) 다운로드를 시작했습니다.`);
+    }
+
+    function renderSamplesScreen() {
+      if (!samplesContainer || !window.PiagoSamplesData) return;
+      samplesContainer.textContent = '';
+
+      window.PiagoSamplesData.groups.forEach((group) => {
+        const groupWrap = document.createElement('div');
+        groupWrap.className = 'sample-group';
+        groupWrap.setAttribute('role', 'presentation');
+
+        const groupHeading = document.createElement('h3');
+        groupHeading.className = 'sample-group-heading';
+        groupHeading.textContent = group.title;
+        groupWrap.appendChild(groupHeading);
+
+        const groupDesc = document.createElement('p');
+        groupDesc.className = 'sample-group-desc';
+        groupDesc.textContent = group.description;
+        groupWrap.appendChild(groupDesc);
+
+        group.samples.forEach((sample) => {
+          const card = document.createElement('div');
+          card.className = 'sample-card';
+          card.setAttribute('role', 'presentation');
+
+          const titleEl = document.createElement('h4');
+          titleEl.textContent = sample.title;
+          card.appendChild(titleEl);
+
+          const summaryEl = document.createElement('p');
+          summaryEl.className = 'sample-summary';
+          summaryEl.textContent = sample.summary;
+          card.appendChild(summaryEl);
+
+          const rulesTagEl = document.createElement('p');
+          rulesTagEl.className = 'sample-rules-tag';
+          rulesTagEl.textContent = `적용 규칙: ${sample.rulesUsed}`;
+          card.appendChild(rulesTagEl);
+
+          const actionsWrap = document.createElement('div');
+          actionsWrap.className = 'sample-actions';
+          actionsWrap.setAttribute('role', 'presentation');
+
+          // 1. 피아고에게 첨부해보기
+          const attachSampleBtn = document.createElement('button');
+          attachSampleBtn.type = 'button';
+          attachSampleBtn.className = 'btn-sample-attach';
+          attachSampleBtn.setAttribute('aria-label', `${sample.title}, 피아고에게 첨부해보기`);
+          const attachVisual = document.createElement('span');
+          attachVisual.setAttribute('aria-hidden', 'true');
+          attachVisual.textContent = '🎹 피아고에게 첨부해보기';
+          attachSampleBtn.appendChild(attachVisual);
+          attachSampleBtn.addEventListener('click', () => attachSampleToPiago(sample));
+          actionsWrap.appendChild(attachSampleBtn);
+
+          // 2. 악보 텍스트 보기/숨기기 토글
+          const previewWrap = document.createElement('div');
+          previewWrap.className = 'sample-preview';
+          previewWrap.setAttribute('role', 'presentation');
+          previewWrap.hidden = true;
+
+          const previewLabel = document.createElement('p');
+          previewLabel.className = 'rules-example-label';
+          previewLabel.textContent = `텍스트 악보 원문 (${sample.filename})`;
+          previewWrap.appendChild(previewLabel);
+
+          const previewPre = document.createElement('pre');
+          previewPre.className = 'rules-example-code';
+          previewPre.textContent = sample.text;
+          previewWrap.appendChild(previewPre);
+
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = 'btn-sample-sub';
+          toggleBtn.setAttribute('aria-expanded', 'false');
+          toggleBtn.setAttribute('aria-label', `${sample.title}, 악보 텍스트 보기`);
+          const toggleVisual = document.createElement('span');
+          toggleVisual.setAttribute('aria-hidden', 'true');
+          toggleVisual.textContent = '👁 악보 텍스트 보기';
+          toggleBtn.appendChild(toggleVisual);
+          toggleBtn.addEventListener('click', () => {
+            const willOpen = previewWrap.hidden;
+            previewWrap.hidden = !willOpen;
+            toggleBtn.classList.toggle('is-open', willOpen);
+            toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            toggleBtn.setAttribute('aria-label', `${sample.title}, ${willOpen ? '악보 텍스트 숨기기' : '악보 텍스트 보기'}`);
+            toggleVisual.textContent = willOpen ? '🙈 악보 텍스트 숨기기' : '👁 악보 텍스트 보기';
+          });
+          actionsWrap.appendChild(toggleBtn);
+
+          // 3. 텍스트 파일 다운로드 (.txt)
+          const downloadBtn = document.createElement('button');
+          downloadBtn.type = 'button';
+          downloadBtn.className = 'btn-sample-sub';
+          downloadBtn.setAttribute('aria-label', `${sample.title}, 텍스트 파일 다운로드`);
+          const downloadVisual = document.createElement('span');
+          downloadVisual.setAttribute('aria-hidden', 'true');
+          downloadVisual.textContent = '💾 파일 다운로드 (.txt)';
+          downloadBtn.appendChild(downloadVisual);
+          downloadBtn.addEventListener('click', () => downloadSampleTextFile(sample));
+          actionsWrap.appendChild(downloadBtn);
+
+          card.appendChild(actionsWrap);
+          card.appendChild(previewWrap);
+          groupWrap.appendChild(card);
+        });
+
+        samplesContainer.appendChild(groupWrap);
+      });
+    }
+
+    renderSamplesScreen();
 
     syncCheckedCardStyles();
   </script>
