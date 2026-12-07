@@ -1133,7 +1133,9 @@
     return merged;
   }
 
-  function buildBarSummaryLines(voicedChords, totalBars, pickupBarNumbers = null) {
+  function buildBarSummaryLines(voicedChords, totalBars, pickupBarNumbers = null, lang = null) {
+    const i18n = root.PiagoI18n || null;
+    const targetLang = lang || (i18n ? i18n.getLanguage() : 'ko');
     const pickupSet = pickupBarNumbers || new Set();
     const byBar = {};
     for (let b = 1; b <= totalBars; b += 1) {
@@ -1152,11 +1154,14 @@
       if (syms.length > 0) {
         chordStr = syms.join(' → ');
       } else if (pickupSet.has(b)) {
-        chordStr = '- (못갖춘마디)';
+        chordStr = i18n ? i18n.t('harmonizer.pickupDash', null, targetLang) : '- (못갖춘마디)';
       } else {
         chordStr = '-';
       }
-      lines.push(`${b}마디: ${chordStr}`);
+      const line = i18n
+        ? i18n.t('harmonizer.barLine', { bar: b, chords: chordStr }, targetLang)
+        : `${b}마디: ${chordStr}`;
+      lines.push(line);
     }
     return lines.join('\n');
   }
@@ -1171,8 +1176,11 @@
     use_nondiatonic = false,
     max_chords_per_bar = 2,
     use_cadence = true,
+    lang = null,
   } = {}) {
     const { MUSICXML_DIVISIONS, Frac, pyMod } = getParser();
+    const i18n = root.PiagoI18n || null;
+    const targetLang = lang || (i18n ? i18n.getLanguage() : 'ko');
 
     let useSecondary = Boolean(use_secondary);
     const useNondiatonic = Boolean(use_nondiatonic);
@@ -1305,12 +1313,13 @@
       const summaryText = buildBarSummaryLines(
         voiced,
         parseInt(songData.total_bars, 10),
-        pickupBarNumbers
+        pickupBarNumbers,
+        targetLang
       );
 
       options.push({
         option_id: prof.id,
-        name: prof.name,
+        name: i18n ? i18n.getStyleName(prof.id, targetLang) : prof.name,
         description: prof.description,
         summary_text: summaryText,
         chords: voiced,
@@ -1330,6 +1339,7 @@
 
   const exported = {
     generateHarmonyOptions,
+    buildBarSummaryLines,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

@@ -4,9 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1b2436" />
-  <meta name="description" content="텍스트로 작성한 멜로디와 4성부 화성풀이를 피아노로 들어보고, 코드 반주와 시벨리우스 악보(.musicxml)·미디(.mid)로 저장하는 웹앱 피아고(Piago)" />
+  <meta name="description" id="metaDescription" content="텍스트로 작성한 멜로디와 4성부 화성풀이를 피아노로 들어보고, 코드 반주와 시벨리우스 악보(.musicxml)·미디(.mid)로 저장하는 웹앱 피아고(Piago)" />
   <title>피아고 (Piago) - 멜로디·화성풀이 스케치</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="manifest" href="./manifest.json" />
   <style>
     :root {
@@ -58,7 +62,7 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Noto Sans KR", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
       background-color: var(--bg-canvas);
       background-image:
         radial-gradient(circle at 12% 8%, var(--bg-glow), transparent 42%),
@@ -151,6 +155,120 @@
       line-height: 1.6;
       max-width: 560px;
       margin: 0 auto;
+    }
+
+    /* 타이틀 하단 다국어 안내 및 펼침 버튼 방식 언어 선택 */
+    .lang-switcher {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding: 12px 14px;
+      background-color: var(--surface-soft);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      text-align: center;
+    }
+
+    .lang-hint {
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+      line-height: 1.55;
+      word-break: keep-all;
+    }
+
+    .lang-hint-sep {
+      margin: 0 6px;
+      color: var(--border-mid);
+    }
+
+    .lang-toggle-btn {
+      width: auto;
+      min-width: 148px;
+      min-height: 42px;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.93rem;
+      font-weight: 700;
+      background-color: var(--card-bg);
+      color: var(--ink-strong);
+      border: 1.5px solid #b7c9e6;
+      box-shadow: 0 2px 6px rgba(21, 27, 38, 0.05);
+    }
+
+    .lang-toggle-btn::after {
+      content: "";
+      display: inline-block;
+      width: 0;
+      height: 0;
+      margin-left: 4px;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid currentColor;
+      transition: transform 0.16s ease;
+    }
+
+    .lang-toggle-btn[aria-expanded="true"] {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .lang-toggle-btn[aria-expanded="true"]::after {
+      transform: rotate(180deg);
+    }
+
+    .lang-toggle-btn:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .lang-option-list {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .lang-option-btn {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      background-color: var(--card-bg);
+      color: var(--ink-main);
+      border: 1px solid var(--border-mid);
+    }
+
+    .lang-option-btn:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .lang-option-btn.is-selected {
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+      box-shadow: var(--shadow-btn);
+    }
+
+    .lang-option-btn.is-selected:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+      border-color: var(--primary-hover);
+      color: #ffffff;
+    }
+
+    .lang-feedback {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--status-done-text);
+      line-height: 1.45;
     }
 
     /* 상단 주메뉴 */
@@ -1255,7 +1373,8 @@
     }
 
     @media (max-width: 380px) {
-      .main-nav {
+      .main-nav,
+      .lang-option-list {
         grid-template-columns: 1fr;
       }
     }
@@ -1277,31 +1396,57 @@
         <svg class="badge-symbol" viewBox="0 0 219.96 129.11" fill="none" aria-hidden="true" focusable="false">
           <path fill="currentColor" fill-rule="evenodd" d="M63.79 4.50 C65.75 4.12 66.48 3.89 68.26 4.00 C70.05 4.11 72.45 4.63 74.51 5.15 C76.57 5.67 78.88 6.43 80.62 7.14 C82.36 7.84 83.48 8.48 84.95 9.39 C86.43 10.31 87.76 11.15 89.48 12.65 C91.20 14.15 92.73 15.40 95.27 18.40 C97.81 21.39 102.78 28.28 104.72 30.60 C106.66 32.92 104.84 31.80 106.91 32.33 C108.98 32.85 114.02 33.56 117.14 33.74 C120.25 33.93 123.82 33.33 125.60 33.44 C127.38 33.55 127.36 33.98 127.80 34.40 C128.24 34.81 128.30 35.42 128.24 35.95 C128.19 36.47 129.18 36.47 127.46 37.57 C125.74 38.67 119.65 41.53 117.90 42.55 C116.16 43.57 117.13 43.32 117.01 43.70 C116.88 44.08 116.22 43.67 117.16 44.82 C118.09 45.97 120.62 48.74 122.61 50.59 C124.59 52.44 126.34 53.95 129.04 55.94 C131.75 57.92 136.20 60.90 138.81 62.52 C141.43 64.13 143.29 65.01 144.74 65.61 C146.19 66.22 146.53 66.14 147.51 66.17 C148.49 66.19 147.06 66.77 150.62 65.77 C154.19 64.76 163.74 61.60 168.89 60.16 C174.04 58.72 178.06 57.80 181.51 57.11 C184.97 56.41 186.81 56.18 189.64 55.99 C192.47 55.80 195.83 55.76 198.51 55.97 C201.20 56.17 203.31 56.50 205.73 57.23 C208.14 57.96 211.31 59.30 213.00 60.35 C214.70 61.40 215.39 62.30 215.88 63.54 C216.37 64.77 216.43 66.20 215.96 67.74 C215.49 69.27 214.20 71.39 213.06 72.72 C211.93 74.06 210.84 74.74 209.14 75.75 C207.43 76.76 205.33 77.89 202.83 78.76 C200.33 79.63 197.09 80.62 194.14 80.99 C191.19 81.37 187.93 81.20 185.14 81.02 C182.35 80.83 181.43 80.72 177.39 79.86 C173.35 79.01 165.91 77.31 160.89 75.88 C155.87 74.44 153.18 71.23 147.26 71.24 C141.35 71.25 129.93 75.11 125.39 75.93 C120.85 76.76 122.64 75.82 120.01 76.17 C117.39 76.51 114.31 77.49 109.64 77.98 C104.97 78.48 95.81 78.78 92.01 79.16 C88.22 79.55 88.01 79.89 86.86 80.31 C85.70 80.73 85.42 81.17 85.07 81.70 C84.72 82.24 83.56 80.72 84.74 83.52 C85.92 86.31 90.70 94.65 92.14 98.45 C93.58 102.25 93.23 104.64 93.38 106.32 C93.53 108.00 93.26 108.07 93.04 108.55 C92.81 109.03 92.40 109.20 92.01 109.22 C91.63 109.24 91.11 109.10 90.73 108.67 C90.35 108.24 90.22 108.22 89.76 106.63 C89.30 105.04 88.66 101.34 87.98 99.15 C87.30 96.95 86.55 95.13 85.66 93.46 C84.77 91.78 83.65 90.11 82.66 89.10 C81.67 88.08 80.44 87.58 79.72 87.37 C79.00 87.15 78.82 87.45 78.34 87.80 C77.86 88.16 78.91 86.14 76.83 89.52 C74.76 92.89 68.04 104.68 65.86 108.05 C63.69 111.42 64.47 109.50 63.80 109.74 C63.13 109.98 62.19 110.06 61.83 109.50 C61.48 108.95 60.99 107.90 61.67 106.41 C62.35 104.91 64.02 103.51 65.89 100.53 C67.76 97.55 71.39 91.36 72.88 88.53 C74.37 85.69 74.51 84.70 74.84 83.53 C75.16 82.36 75.33 82.18 74.83 81.50 C74.34 80.82 73.71 80.31 71.88 79.48 C70.05 78.64 66.83 77.53 63.85 76.50 C60.86 75.47 57.15 74.18 53.97 73.29 C50.79 72.41 46.92 71.55 44.76 71.20 C42.60 70.84 42.48 70.97 41.01 71.15 C39.54 71.33 37.98 71.59 35.94 72.30 C33.90 73.01 31.49 73.74 28.77 75.41 C26.06 77.07 22.95 79.27 19.65 82.30 C16.35 85.33 11.14 91.68 8.98 93.60 C6.82 95.53 7.30 94.12 6.69 93.87 C6.09 93.61 5.60 93.41 5.37 92.07 C5.13 90.73 4.97 90.11 5.28 85.82 C5.59 81.53 7.18 70.32 7.20 66.32 C7.23 62.32 5.94 64.34 5.41 61.82 C4.87 59.30 4.16 54.38 4.00 51.20 C3.84 48.01 4.18 44.84 4.45 42.70 C4.72 40.55 5.09 39.69 5.63 38.31 C6.16 36.93 6.44 36.04 7.66 34.41 C8.87 32.78 11.04 30.21 12.94 28.54 C14.84 26.88 16.80 25.65 19.07 24.44 C21.34 23.23 23.58 22.25 26.55 21.28 C29.51 20.30 33.00 20.61 36.88 18.59 C40.76 16.58 46.55 11.24 49.83 9.18 C53.10 7.13 54.20 7.05 56.53 6.27 C58.85 5.49 61.83 4.88 63.79 4.50 Z M63.63 8.42 C61.65 8.80 58.90 9.57 56.74 10.40 C54.57 11.24 52.61 12.24 50.64 13.43 C48.67 14.61 46.23 16.37 44.91 17.53 C43.60 18.69 42.93 19.21 42.73 20.40 C42.54 21.59 42.93 22.96 43.73 24.66 C44.54 26.35 46.37 28.88 47.56 30.55 C48.75 32.23 49.35 33.23 50.88 34.73 C52.41 36.23 54.51 38.06 56.72 39.57 C58.93 41.07 61.19 42.53 64.15 43.76 C67.12 44.99 70.20 46.42 74.51 46.93 C78.82 47.45 86.45 47.05 90.01 46.84 C93.58 46.63 93.26 46.37 95.91 45.68 C98.55 44.98 104.01 43.32 105.88 42.66 C107.74 42.01 106.88 42.12 107.09 41.77 C107.29 41.41 107.30 41.07 107.11 40.52 C106.92 39.98 106.52 39.19 105.97 38.50 C105.42 37.82 106.90 37.19 103.82 36.41 C100.74 35.64 92.51 34.97 87.51 33.85 C82.52 32.74 77.43 31.05 73.83 29.74 C70.23 28.44 67.46 27.06 65.90 26.01 C64.34 24.96 64.63 24.03 64.46 23.45 C64.28 22.86 64.48 22.73 64.82 22.50 C65.17 22.28 64.02 21.26 66.51 22.12 C69.01 22.97 75.58 26.19 79.79 27.63 C84.00 29.08 88.90 30.18 91.77 30.77 C94.64 31.37 95.97 31.21 97.01 31.20 C98.06 31.18 97.82 30.99 98.02 30.70 C98.23 30.41 98.74 30.50 98.23 29.45 C97.72 28.39 96.57 26.34 94.99 24.36 C93.40 22.38 90.89 19.57 88.74 17.58 C86.58 15.60 84.47 13.85 82.04 12.46 C79.61 11.06 76.37 9.92 74.14 9.20 C71.90 8.47 70.39 8.23 68.64 8.10 C66.89 7.97 65.62 8.04 63.63 8.42 Z M30.47 24.35 C28.46 25.00 24.57 26.24 21.95 27.56 C19.34 28.87 16.47 30.91 14.79 32.24 C13.10 33.56 12.82 33.96 11.82 35.50 C10.83 37.05 9.44 39.35 8.80 41.51 C8.17 43.66 8.07 46.04 8.02 48.45 C7.97 50.85 8.22 53.98 8.51 55.95 C8.80 57.91 9.15 58.86 9.77 60.26 C10.40 61.65 12.15 62.56 12.26 64.32 C12.37 66.08 10.77 67.90 10.43 70.82 C10.08 73.74 10.14 79.71 10.21 81.82 C10.28 83.94 10.39 83.34 10.82 83.51 C11.25 83.68 10.99 84.19 12.79 82.83 C14.58 81.48 18.80 77.46 21.60 75.38 C24.40 73.30 26.48 71.73 29.59 70.34 C32.71 68.95 37.78 67.57 40.26 67.03 C42.75 66.48 42.20 66.70 44.51 67.06 C46.83 67.41 48.57 67.55 54.14 69.16 C59.70 70.78 73.55 75.49 77.91 76.76 C82.26 78.03 79.57 76.95 80.26 76.77 C80.95 76.59 81.40 76.71 82.04 75.68 C82.69 74.64 83.68 72.75 84.13 70.57 C84.58 68.39 84.73 65.11 84.74 62.57 C84.74 60.03 84.49 57.14 84.16 55.32 C83.82 53.50 83.19 52.35 82.70 51.65 C82.22 50.95 82.69 51.22 81.26 51.11 C79.84 50.99 76.76 51.32 74.14 50.95 C71.51 50.58 68.03 49.73 65.51 48.89 C63.00 48.04 61.20 47.11 59.04 45.91 C56.88 44.71 54.81 43.56 52.55 41.69 C50.28 39.82 47.74 37.54 45.45 34.69 C43.15 31.83 40.69 26.38 38.78 24.54 C36.88 22.70 35.40 23.68 34.01 23.64 C32.63 23.61 32.48 23.70 30.47 24.35 Z M112.55 37.33 C112.06 37.48 111.94 37.95 111.98 38.32 C112.02 38.69 112.47 39.32 112.80 39.53 C113.13 39.74 113.56 39.74 113.97 39.58 C114.38 39.43 115.11 38.97 115.27 38.60 C115.43 38.24 115.37 37.58 114.92 37.37 C114.46 37.16 113.04 37.17 112.55 37.33 Z M22.64 42.41 C23.26 42.06 24.07 41.97 25.14 41.96 C26.20 41.94 28.00 42.06 29.03 42.33 C30.07 42.61 30.84 43.23 31.33 43.58 C31.82 43.93 31.84 44.08 31.95 44.42 C32.05 44.76 32.30 44.96 31.95 45.61 C31.61 46.27 30.54 47.68 29.89 48.35 C29.24 49.03 28.64 49.38 28.06 49.69 C27.47 50.00 27.00 50.15 26.39 50.20 C25.78 50.24 25.04 50.22 24.39 49.96 C23.73 49.71 22.97 49.22 22.46 48.67 C21.96 48.13 21.53 47.46 21.36 46.70 C21.19 45.93 21.21 44.78 21.43 44.07 C21.64 43.36 22.03 42.76 22.64 42.41 Z M110.57 45.41 C108.50 45.83 103.79 47.91 100.50 48.74 C97.22 49.58 92.97 49.95 90.89 50.43 C88.80 50.92 88.43 48.57 88.01 51.65 C87.60 54.74 88.44 65.34 88.37 68.95 C88.30 72.55 87.62 72.38 87.58 73.30 C87.55 74.23 86.22 74.22 88.14 74.49 C90.07 74.75 94.10 75.18 99.14 74.91 C104.18 74.64 113.20 73.56 118.39 72.88 C123.58 72.19 126.86 71.53 130.26 70.80 C133.66 70.06 137.35 69.01 138.80 68.45 C140.24 67.88 139.07 67.75 138.92 67.42 C138.77 67.10 138.93 67.14 137.90 66.50 C136.86 65.87 135.01 65.16 132.71 63.61 C130.41 62.06 127.41 60.12 124.11 57.23 C120.82 54.33 115.18 48.23 112.93 46.26 C110.67 44.29 112.64 45.00 110.57 45.41 Z M187.54 60.40 C183.56 60.76 180.94 61.18 176.15 62.36 C171.36 63.54 162.05 66.48 158.79 67.49 C155.53 68.49 156.99 68.08 156.59 68.39 C156.19 68.71 156.07 69.01 156.38 69.39 C156.69 69.77 156.45 69.96 158.45 70.68 C160.45 71.41 164.04 72.71 168.39 73.74 C172.73 74.78 180.51 76.37 184.51 76.89 C188.51 77.40 189.43 77.19 192.39 76.84 C195.35 76.48 199.86 75.51 202.26 74.78 C204.67 74.05 205.50 73.33 206.81 72.46 C208.12 71.59 209.33 70.55 210.11 69.55 C210.89 68.55 211.43 67.37 211.51 66.45 C211.59 65.52 211.25 64.70 210.58 63.99 C209.92 63.29 209.27 62.83 207.50 62.20 C205.74 61.56 203.34 60.49 200.01 60.19 C196.69 59.89 191.52 60.04 187.54 60.40 Z M25.63 116.41 C26.37 115.84 26.64 115.98 27.14 115.94 C27.64 115.90 27.84 115.70 28.62 116.14 C29.39 116.58 31.19 117.91 31.80 118.56 C32.41 119.22 32.23 119.56 32.28 120.07 C32.33 120.59 32.30 121.06 32.09 121.65 C31.89 122.25 31.44 123.12 31.07 123.63 C30.70 124.15 30.38 124.49 29.87 124.73 C29.36 124.98 28.69 125.12 28.01 125.11 C27.33 125.11 26.45 125.00 25.78 124.70 C25.11 124.41 24.54 123.86 24.02 123.36 C23.51 122.85 22.96 122.14 22.69 121.68 C22.43 121.21 22.43 120.96 22.44 120.57 C22.44 120.18 22.17 120.04 22.70 119.35 C23.23 118.66 24.89 116.97 25.63 116.41 Z"/>
         </svg>
-        피아고 (Piago)
+        <span data-i18n="header.badge">피아고 (Piago)</span>
       </p>
-      <h1>텍스트 멜로디·화성풀이 스케치</h1>
+      <h1 data-i18n="header.title">텍스트 멜로디·화성풀이 스케치</h1>
+    </div>
+
+    <!-- 타이틀 하단 다국어 안내 및 펼침 버튼 방식 언어 선택 -->
+    <div id="langSwitcher" class="lang-switcher" role="presentation">
+      <p class="lang-hint">
+        <span lang="ko">아래 버튼에서 앱의 언어를 선택할 수 있습니다.</span>
+        <span class="lang-hint-sep" aria-hidden="true">/</span>
+        <span lang="en">You can select the app language from the button below.</span>
+      </p>
+      <button
+        type="button"
+        id="langToggleBtn"
+        class="lang-toggle-btn"
+        aria-expanded="false"
+        aria-controls="langOptionList"
+        lang="ko"
+      >
+        <span aria-hidden="true">🌐</span>
+        <span id="langToggleLabel">한국어</span>
+      </button>
+      <div id="langOptionList" class="lang-option-list" role="presentation" hidden>
+        <button type="button" class="lang-option-btn is-selected" data-lang="ko" lang="ko" aria-current="true">한국어</button>
+        <button type="button" class="lang-option-btn" data-lang="en" lang="en">English</button>
+        <button type="button" class="lang-option-btn" data-lang="ja" lang="ja">日本語</button>
+      </div>
+      <p id="langFeedback" class="lang-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     </div>
 
     <!-- 상단 주메뉴 -->
-    <nav class="main-nav" aria-label="주메뉴">
-      <button type="button" class="nav-btn is-active" data-view="main" aria-current="page">
+    <nav class="main-nav" aria-label="주메뉴" data-i18n-aria="nav.aria">
+      <button type="button" class="nav-btn is-active" data-view="main" aria-current="page" data-i18n="nav.main">
         피아고 사용하기
       </button>
-      <button type="button" class="nav-btn" data-view="intro">
+      <button type="button" class="nav-btn" data-view="intro" data-i18n="nav.intro">
         피아고를 소개합니다
       </button>
-      <button type="button" class="nav-btn" data-view="rules">
+      <button type="button" class="nav-btn" data-view="rules" data-i18n="nav.rules">
         텍스트 악보의 작성 규칙
       </button>
-      <button type="button" class="nav-btn" data-view="samples">
+      <button type="button" class="nav-btn" data-view="samples" data-i18n="nav.samples">
         텍스트 악보 샘플
       </button>
     </nav>
 
     <!-- 1. 피아고 사용하기 (기본 메인 화면) -->
     <div id="viewMain" role="presentation">
-      <h2 id="mainViewHeading" class="view-heading" tabindex="-1">피아고 사용하기</h2>
-      <p id="headerIntroText" class="view-lead">멜로디 또는 4성부 화성풀이 텍스트 파일(.txt)을 첨부해 규칙을 검토하고 피아노로 들어본 뒤, 멜로디의 코드 반주 3가지 스타일을 만들거나 시벨리우스 악보(.musicxml)와 미디(.mid)로 저장합니다.</p>
+      <h2 id="mainViewHeading" class="view-heading" tabindex="-1" data-i18n="main.heading">피아고 사용하기</h2>
+      <p id="headerIntroText" class="view-lead" data-i18n="main.lead">멜로디 또는 4성부 화성풀이 텍스트 파일(.txt)을 첨부해 규칙을 검토하고 피아노로 들어본 뒤, 멜로디의 코드 반주 3가지 스타일을 만들거나 시벨리우스 악보(.musicxml)와 미디(.mid)로 저장합니다.</p>
 
       <!-- 숨겨진 텍스트 파일 업로드 Input -->
       <input
@@ -1314,18 +1459,18 @@
 
     <!-- 첨부된 파일 표시 박스 -->
     <div id="fileBox" class="file-box" role="presentation">
-      <p class="file-label">첨부된 텍스트 파일</p>
+      <p class="file-label" data-i18n="main.fileLabel">첨부된 텍스트 파일</p>
       <p id="fileNameDisplay" class="file-name">첨부된 파일 없음 ('텍스트 파일 첨부하기' 버튼을 눌러주세요)</p>
     </div>
 
     <!-- 파일 첨부 버튼 -->
     <button type="button" id="attachBtn" class="btn-attach">
-      <span aria-hidden="true">📄</span> 텍스트 파일 첨부하기
+      <span aria-hidden="true">📄</span> <span data-i18n="main.attachBtn">텍스트 파일 첨부하기</span>
     </button>
 
     <!-- 상태메시지 -->
     <div class="status-section" role="presentation">
-      <p class="status-title" aria-hidden="true">상태메시지</p>
+      <p class="status-title" aria-hidden="true" data-i18n="main.statusTitle">상태메시지</p>
       <p id="statusBox" class="status-box idle" role="status" aria-live="polite" aria-atomic="true">대기 중 (멜로디 또는 화성풀이 텍스트 파일을 첨부해 주세요)</p>
     </div>
 
@@ -1334,16 +1479,16 @@
       <div class="song-info-card" role="presentation">
         <h2 id="songTitleHeading" tabindex="-1">곡 정보</h2>
         <ul id="melodyMetaList" class="song-meta-list">
-          <li><strong>조성:</strong><span id="metaKey">-</span></li>
-          <li><strong>박자:</strong><span id="metaTimeSig">-</span></li>
-          <li><strong>빠르기:</strong><span id="metaTempo">-</span></li>
-          <li><strong>마디 수:</strong><span id="metaBars">-</span></li>
+          <li><strong data-i18n="main.metaKeyLabel">조성:</strong><span id="metaKey">-</span></li>
+          <li><strong data-i18n="main.metaTimeLabel">박자:</strong><span id="metaTimeSig">-</span></li>
+          <li><strong data-i18n="main.metaTempoLabel">빠르기:</strong><span id="metaTempo">-</span></li>
+          <li><strong data-i18n="main.metaBarsLabel">마디 수:</strong><span id="metaBars">-</span></li>
         </ul>
         <ul id="harmonyMetaList" class="song-meta-list" hidden>
-          <li><strong>형식:</strong><span>4성부 화성풀이</span></li>
-          <li><strong>빠르기:</strong><span id="metaHarmonyTempo">-</span></li>
-          <li><strong>전체 길이:</strong><span id="metaHarmonyLength">-</span></li>
-          <li><strong>총 음표 수:</strong><span id="metaHarmonyNotes">-</span></li>
+          <li><strong data-i18n="main.metaFormatLabel">형식:</strong><span data-i18n="main.metaHarmonyFormat">4성부 화성풀이</span></li>
+          <li><strong data-i18n="main.metaTempoLabel">빠르기:</strong><span id="metaHarmonyTempo">-</span></li>
+          <li><strong data-i18n="main.metaLengthLabel">전체 길이:</strong><span id="metaHarmonyLength">-</span></li>
+          <li><strong data-i18n="main.metaNotesLabel">총 음표 수:</strong><span id="metaHarmonyNotes">-</span></li>
         </ul>
       </div>
 
@@ -1352,61 +1497,61 @@
       <!-- 단선율 멜로디 전용 제어 -->
       <div id="melodyOnlyControls" role="presentation">
         <div class="option-row" role="presentation">
-          <span class="option-label" aria-hidden="true">재생 시작 마디</span>
-          <select id="startBarSelect" class="option-select" aria-label="재생 시작 마디"></select>
+          <span class="option-label" aria-hidden="true" data-i18n="main.startBarLabel">재생 시작 마디</span>
+          <select id="startBarSelect" class="option-select" aria-label="재생 시작 마디" data-i18n-aria="main.startBarLabel"></select>
         </div>
 
         <div class="check-option metronome-option" role="presentation">
-          <input type="checkbox" id="metronomeCheckbox" aria-label="메트로놈" />
-          <span aria-hidden="true">메트로놈</span>
+          <input type="checkbox" id="metronomeCheckbox" aria-label="메트로놈" data-i18n-aria="main.metronomeLabel" />
+          <span aria-hidden="true" data-i18n="main.metronomeLabel">메트로놈</span>
         </div>
 
         <div class="player-controls" role="presentation">
           <button type="button" id="playBtn" class="btn-play">
-            <span aria-hidden="true">▶️</span> 멜로디만 듣기
+            <span aria-hidden="true">▶️</span> <span data-i18n="main.playMelodyBtn">멜로디만 듣기</span>
           </button>
           <button type="button" id="stopBtn" class="btn-stop" disabled>
-            <span aria-hidden="true">⏹</span> 정지
+            <span aria-hidden="true">⏹</span> <span data-i18n="main.stopBtn">정지</span>
           </button>
         </div>
 
         <!-- 코드 반주 생성 설정 -->
         <div class="harmony-panel" role="presentation">
-          <h2>코드 반주 만들기 (기본: 주3화음)</h2>
+          <h2 data-i18n="main.harmonyPanelTitle">코드 반주 만들기 (기본: 주3화음)</h2>
 
           <div class="check-group" role="presentation">
             <div class="check-option" role="presentation">
-              <input type="checkbox" id="useSecondaryCheckbox" aria-label="부3화음 포함" />
-              <span aria-hidden="true">부3화음 포함</span>
+              <input type="checkbox" id="useSecondaryCheckbox" aria-label="부3화음 포함" data-i18n-aria="main.useSecondaryLabel" />
+              <span aria-hidden="true" data-i18n="main.useSecondaryLabel">부3화음 포함</span>
             </div>
             <div class="check-option" role="presentation">
-              <input type="checkbox" id="useNondiatonicCheckbox" aria-label="논다이아토닉 코드 포함 (부3화음 자동 포함)" />
-              <span aria-hidden="true">논다이아토닉 코드 포함 (부3화음 자동 포함)</span>
+              <input type="checkbox" id="useNondiatonicCheckbox" aria-label="논다이아토닉 코드 포함 (부3화음 자동 포함)" data-i18n-aria="main.useNondiatonicLabel" />
+              <span aria-hidden="true" data-i18n="main.useNondiatonicLabel">논다이아토닉 코드 포함 (부3화음 자동 포함)</span>
             </div>
             <div class="check-option is-checked" role="presentation">
-              <input type="checkbox" id="useCadenceCheckbox" aria-label="마지막 마디를 종지로 마무리" checked />
-              <span aria-hidden="true">마지막 마디를 종지로 마무리</span>
+              <input type="checkbox" id="useCadenceCheckbox" aria-label="마지막 마디를 종지로 마무리" data-i18n-aria="main.useCadenceLabel" checked />
+              <span aria-hidden="true" data-i18n="main.useCadenceLabel">마지막 마디를 종지로 마무리</span>
             </div>
           </div>
 
           <div class="option-row" role="presentation">
-            <span class="option-label" aria-hidden="true">한 마디 최대 코드 수</span>
-            <select id="maxChordsSelect" class="option-select" aria-label="한 마디 최대 코드 수">
-              <option value="1">마디당 최대 1개</option>
-              <option value="2" selected>마디당 최대 2개</option>
-              <option value="3">마디당 최대 3개</option>
-              <option value="4">마디당 최대 4개</option>
+            <span class="option-label" aria-hidden="true" data-i18n="main.maxChordsLabel">한 마디 최대 코드 수</span>
+            <select id="maxChordsSelect" class="option-select" aria-label="한 마디 최대 코드 수" data-i18n-aria="main.maxChordsLabel">
+              <option value="1" data-i18n="main.maxChords1">마디당 최대 1개</option>
+              <option value="2" selected data-i18n="main.maxChords2">마디당 최대 2개</option>
+              <option value="3" data-i18n="main.maxChords3">마디당 최대 3개</option>
+              <option value="4" data-i18n="main.maxChords4">마디당 최대 4개</option>
             </select>
           </div>
 
           <button type="button" id="harmonizeBtn" class="btn-harmonize">
-            <span aria-hidden="true">🎼</span> 코드 반주 3가지 스타일 만들기
+            <span aria-hidden="true">🎼</span> <span data-i18n="main.harmonizeBtn">코드 반주 3가지 스타일 만들기</span>
           </button>
         </div>
 
         <!-- 생성된 3가지 코드 반주 스타일 선택 및 미리 듣기 -->
         <div id="harmonyResultsSection" class="harmony-results" role="presentation" hidden>
-          <h2>코드 반주 스타일 선택</h2>
+          <h2 data-i18n="main.harmonyResultsTitle">코드 반주 스타일 선택</h2>
 
           <div id="harmonyRadioGroup" class="harmony-radio-group" role="presentation">
             <div class="radio-option is-checked" role="presentation">
@@ -1422,8 +1567,8 @@
               <span id="harmonyLabel3" aria-hidden="true">3번 스타일</span>
             </div>
             <div class="radio-option" role="presentation">
-              <input type="radio" name="harmonyOption" id="harmonyOpt0" value="0" aria-label="반주 없이 멜로디만 사용" />
-              <span aria-hidden="true">반주 없이 멜로디만 사용</span>
+              <input type="radio" name="harmonyOption" id="harmonyOpt0" value="0" aria-label="반주 없이 멜로디만 사용" data-i18n-aria="main.harmonyNoneLabel" />
+              <span aria-hidden="true" data-i18n="main.harmonyNoneLabel">반주 없이 멜로디만 사용</span>
             </div>
           </div>
 
@@ -1432,10 +1577,10 @@
 
           <div class="player-controls" role="presentation" style="margin-bottom: 0;">
             <button type="button" id="playWithHarmonyBtn" class="btn-play">
-              <span aria-hidden="true">🎹</span> 선택한 반주와 함께 듣기
+              <span aria-hidden="true">🎹</span> <span data-i18n="main.playWithHarmonyBtn">선택한 반주와 함께 듣기</span>
             </button>
             <button type="button" id="stopHarmonyBtn" class="btn-stop" disabled>
-              <span aria-hidden="true">⏹</span> 정지
+              <span aria-hidden="true">⏹</span> <span data-i18n="main.stopBtn">정지</span>
             </button>
           </div>
         </div>
@@ -1443,7 +1588,7 @@
 
       <!-- 4성부 화성풀이 전용 제어 -->
       <div id="harmonyExerciseControls" class="harmony-panel" role="presentation" hidden>
-        <h2>재생할 성부 선택</h2>
+        <h2 data-i18n="main.voicePanelTitle">재생할 성부 선택</h2>
 
         <div class="voice-check-grid" role="presentation">
           <div class="check-option is-checked" role="presentation">
@@ -1466,10 +1611,10 @@
 
         <div class="player-controls" role="presentation" style="margin-bottom: 0;">
           <button type="button" id="playHarmonyExBtn" class="btn-play">
-            <span aria-hidden="true">🎹</span> 화음 듣기
+            <span aria-hidden="true">🎹</span> <span data-i18n="main.playHarmonyExBtn">화음 듣기</span>
           </button>
           <button type="button" id="stopHarmonyExBtn" class="btn-stop" disabled>
-            <span aria-hidden="true">⏹</span> 정지
+            <span aria-hidden="true">⏹</span> <span data-i18n="main.stopBtn">정지</span>
           </button>
         </div>
       </div>
@@ -1479,13 +1624,13 @@
         <p id="saveTargetHint" class="save-target-hint">현재 저장 대상: 멜로디 단독</p>
         <div class="save-controls" role="presentation">
           <button type="button" id="downloadMusicXmlBtn" class="btn-musicxml">
-            <span aria-hidden="true">🎼</span> 시벨리우스 악보(.musicxml) 저장
+            <span aria-hidden="true">🎼</span> <span data-i18n="main.downloadMusicXmlBtn">시벨리우스 악보(.musicxml) 저장</span>
           </button>
           <button type="button" id="downloadMidiBtn" class="btn-midi">
-            <span aria-hidden="true">💾</span> 미디(.mid) 저장
+            <span aria-hidden="true">💾</span> <span data-i18n="main.downloadMidiBtn">미디(.mid) 저장</span>
           </button>
           <button type="button" id="downloadChordTextBtn" class="btn-chord-text" hidden>
-            <span aria-hidden="true">📝</span> 코드 진행 풀이 텍스트 저장
+            <span aria-hidden="true">📝</span> <span data-i18n="main.downloadChordTextBtn">코드 진행 풀이 텍스트 저장</span>
           </button>
         </div>
       </div>
@@ -1494,54 +1639,54 @@
 
     <!-- 2. 피아고를 소개합니다 -->
     <div id="viewIntro" role="presentation" hidden>
-      <h2 id="introViewHeading" class="view-heading" tabindex="-1">피아고를 소개합니다</h2>
-      <p class="view-lead">
+      <h2 id="introViewHeading" class="view-heading" tabindex="-1" data-i18n="intro.heading">피아고를 소개합니다</h2>
+      <p class="view-lead" data-i18n="intro.lead">
         피아고(Piago)는 시각장애인 작곡 입문자를 비롯해 복잡한 악보 사보 프로그램이 부담스러운 누구나, 익숙한 일반 텍스트 파일(.txt)만으로 멜로디와 화성을 스케치하고 피아노 소리로 바로 확인해 볼 수 있도록 만든 웹 프로그램입니다.
       </p>
 
       <div class="guide-card" role="presentation">
-        <h3>피아고로 할 수 있는 일</h3>
+        <h3 data-i18n="intro.cardFeaturesTitle">피아고로 할 수 있는 일</h3>
         <ul class="guide-list">
           <li>
-            <strong>텍스트 멜로디 검토 및 피아노 청취</strong>
-            간단한 텍스트 표기 규칙으로 작성한 멜로디(.txt)의 박자·음정 오류를 자동 검토하고, 별도 악기 설치 없이 어쿠스틱 그랜드 피아노 음색으로 들어볼 수 있습니다. 원하는 마디부터 메트로놈과 함께 재생할 수도 있습니다.
+            <strong data-i18n="intro.feat1Title">텍스트 멜로디 검토 및 피아노 청취</strong>
+            <span data-i18n="intro.feat1Body">간단한 텍스트 표기 규칙으로 작성한 멜로디(.txt)의 박자·음정 오류를 자동 검토하고, 별도 악기 설치 없이 어쿠스틱 그랜드 피아노 음색으로 들어볼 수 있습니다. 원하는 마디부터 메트로놈과 함께 재생할 수도 있습니다.</span>
           </li>
           <li>
-            <strong>코드 반주 3가지 스타일 자동 생성</strong>
-            작성한 멜로디에 어울리는 주3화음·부3화음·논다이아토닉 코드 반주를 3가지 스타일로 자동 제안합니다. 선택한 반주와 함께 들어보고, 마디별 코드 진행을 텍스트 파일로 저장해 차분히 확인할 수 있습니다.
+            <strong data-i18n="intro.feat2Title">코드 반주 3가지 스타일 자동 생성</strong>
+            <span data-i18n="intro.feat2Body">작성한 멜로디에 어울리는 주3화음·부3화음·논다이아토닉 코드 반주를 3가지 스타일로 자동 제안합니다. 선택한 반주와 함께 들어보고, 마디별 코드 진행을 텍스트 파일로 저장해 차분히 확인할 수 있습니다.</span>
           </li>
           <li>
-            <strong>4성부 화성풀이(성부풀이) 청취</strong>
-            소프라노·알토·테너·베이스 4성부로 작성한 화성풀이 텍스트 파일을 불러와, 전체 화음이나 원하는 성부만 골라 들으며 진행을 점검할 수 있습니다.
+            <strong data-i18n="intro.feat3Title">4성부 화성풀이(성부풀이) 청취</strong>
+            <span data-i18n="intro.feat3Body">소프라노·알토·테너·베이스 4성부로 작성한 화성풀이 텍스트 파일을 불러와, 전체 화음이나 원하는 성부만 골라 들으며 진행을 점검할 수 있습니다.</span>
           </li>
           <li>
-            <strong>사보 프로그램 파일 및 미디 파일 저장</strong>
-            검토를 마친 멜로디, 코드 반주, 4성부 화성풀이를 MusicXML(.musicxml)과 표준 미디 파일(.mid)로 저장할 수 있습니다. MusicXML은 시벨리우스(Sibelius), 뮤즈스코어(MuseScore), 도리코(Dorico), 피날레(Finale) 등 주요 사보 프로그램들 사이에서 폭넓게 호환되는 표준 악보 파일 형식입니다.
+            <strong data-i18n="intro.feat4Title">사보 프로그램 파일 및 미디 파일 저장</strong>
+            <span data-i18n="intro.feat4Body">검토를 마친 멜로디, 코드 반주, 4성부 화성풀이를 MusicXML(.musicxml)과 표준 미디 파일(.mid)로 저장할 수 있습니다. MusicXML은 시벨리우스(Sibelius), 뮤즈스코어(MuseScore), 도리코(Dorico), 피날레(Finale) 등 주요 사보 프로그램들 사이에서 폭넓게 호환되는 표준 악보 파일 형식입니다.</span>
           </li>
         </ul>
       </div>
 
       <div class="guide-card" role="presentation">
-        <h3>처음이신 분을 위한 시작 안내</h3>
-        <p>
+        <h3 data-i18n="intro.cardStartTitle">처음이신 분을 위한 시작 안내</h3>
+        <p data-i18n="intro.cardStartBody">
           텍스트 악보 작성 규칙을 처음부터 모두 외우지 않아도 괜찮습니다. 먼저 '텍스트 악보 샘플'에서 완성된 샘플을 피아고에 바로 첨부해 소리와 코드 반주를 체험해 보신 뒤, '텍스트 악보의 작성 규칙'에서 기본규칙부터 차근차근 익혀 보시는 것을 추천합니다.
         </p>
         <div class="guide-actions" role="presentation">
-          <button type="button" class="btn-primary-nav" data-jump-view="samples">
+          <button type="button" class="btn-primary-nav" data-jump-view="samples" data-i18n="intro.goSamplesBtn">
             텍스트 악보 샘플 둘러보기
           </button>
-          <button type="button" class="btn-secondary-nav" data-jump-view="rules">
+          <button type="button" class="btn-secondary-nav" data-jump-view="rules" data-i18n="intro.goRulesBtn">
             텍스트 악보의 작성 규칙 보기
           </button>
         </div>
       </div>
 
       <div class="guide-card" role="presentation">
-        <h3>문의 및 의견 보내기</h3>
-        <p>
+        <h3 data-i18n="intro.cardContactTitle">문의 및 의견 보내기</h3>
+        <p data-i18n="intro.cardContactBody1">
           피아고는 '솔개의 공방'에서 교육 및 학습 목적으로 누구나 자유롭게 사용할 수 있도록 제작했습니다.
         </p>
-        <p>
+        <p data-i18n="intro.cardContactBody2">
           사용 중 궁금한 점, 개선 제안, 오류 제보 등 개발자에게 보내실 의견이 있으시면 이 페이지 맨 아래에 있는 '문의 메일 주소 복사' 버튼을 눌러 이메일 주소를 복사한 뒤 편하게 연락해 주세요.
         </p>
       </div>
@@ -1549,38 +1694,38 @@
 
     <!-- 3. 텍스트 악보의 작성 규칙 -->
     <div id="viewRules" role="presentation" hidden>
-      <h2 id="rulesViewHeading" class="view-heading" tabindex="-1">텍스트 악보의 작성 규칙</h2>
-      <p class="view-lead">
+      <h2 id="rulesViewHeading" class="view-heading" tabindex="-1" data-i18n="rules.heading">텍스트 악보의 작성 규칙</h2>
+      <p class="view-lead" data-i18n="rules.lead">
         피아고에 첨부할 텍스트 악보(.txt) 작성 방법을 기본규칙과 심화규칙으로 나누어 정리했습니다. 처음에는 기본규칙만으로 단선율 멜로디를 작성해 보시고, 익숙해진 뒤 심화규칙을 살펴보시면 부담 없이 익히실 수 있습니다.
       </p>
 
       <div class="guide-card" role="presentation">
-        <h3>텍스트 파일(.txt)로 내려받기</h3>
-        <p>
+        <h3 data-i18n="rules.downloadCardTitle">텍스트 파일(.txt)로 내려받기</h3>
+        <p data-i18n="rules.downloadCardBody">
           원하시는 규칙을 일반 텍스트 파일(.txt)로 내려받아 평소 쓰시는 문서 편집기나 점자정보단말기 등에서 차분하게 읽어보실 수 있습니다.
         </p>
         <div class="rules-download-grid" role="presentation">
           <button type="button" id="downloadBasicRulesBtn" class="btn-download-rule">
-            <span aria-hidden="true">📄</span> 기본규칙 다운로드 (.txt)
+            <span aria-hidden="true">📄</span> <span data-i18n="rules.downloadBasicBtn">기본규칙 다운로드 (.txt)</span>
           </button>
           <button type="button" id="downloadAdvancedRulesBtn" class="btn-download-rule">
-            <span aria-hidden="true">📄</span> 심화규칙 다운로드 (.txt)
+            <span aria-hidden="true">📄</span> <span data-i18n="rules.downloadAdvancedBtn">심화규칙 다운로드 (.txt)</span>
           </button>
           <button type="button" id="downloadFullRulesBtn" class="btn-download-rule btn-download-full">
-            <span aria-hidden="true">📚</span> 전체 규칙 합본 다운로드 (.txt)
+            <span aria-hidden="true">📚</span> <span data-i18n="rules.downloadFullBtn">전체 규칙 합본 다운로드 (.txt)</span>
           </button>
         </div>
         <p id="rulesDownloadFeedback" class="footer-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></p>
-        <p class="rules-sample-hint">
+        <p class="rules-sample-hint" data-i18n="rules.sampleHint">
           실제로 작성된 텍스트 파일의 샘플은 '텍스트 악보 샘플' 페이지에서 확인하거나 다운받을 수 있습니다.
         </p>
       </div>
 
       <div class="rules-switch-bar" role="presentation">
-        <button type="button" id="rulesTabBasicBtn" class="rules-switch-btn is-active" data-rules-level="basic" aria-pressed="true">
+        <button type="button" id="rulesTabBasicBtn" class="rules-switch-btn is-active" data-rules-level="basic" aria-pressed="true" data-i18n="rules.tabBasicBtn">
           기본규칙 보기
         </button>
-        <button type="button" id="rulesTabAdvancedBtn" class="rules-switch-btn" data-rules-level="advanced" aria-pressed="false">
+        <button type="button" id="rulesTabAdvancedBtn" class="rules-switch-btn" data-rules-level="advanced" aria-pressed="false" data-i18n="rules.tabAdvancedBtn">
           심화규칙 보기
         </button>
       </div>
@@ -1591,10 +1736,10 @@
         <p id="rulesBasicIntro" class="rules-panel-intro"></p>
         <div id="rulesBasicList" role="presentation"></div>
         <div class="guide-actions" role="presentation">
-          <button type="button" class="btn-primary-nav" data-rules-jump="advanced">
+          <button type="button" class="btn-primary-nav" data-rules-jump="advanced" data-i18n="rules.jumpAdvancedBtn">
             심화규칙 이어서 보기
           </button>
-          <button type="button" class="btn-secondary-nav" data-jump-view="samples">
+          <button type="button" class="btn-secondary-nav" data-jump-view="samples" data-i18n="intro.goSamplesBtn">
             텍스트 악보 샘플 둘러보기
           </button>
         </div>
@@ -1606,10 +1751,10 @@
         <p id="rulesAdvancedIntro" class="rules-panel-intro"></p>
         <div id="rulesAdvancedList" role="presentation"></div>
         <div class="guide-actions" role="presentation">
-          <button type="button" class="btn-secondary-nav" data-rules-jump="basic">
+          <button type="button" class="btn-secondary-nav" data-rules-jump="basic" data-i18n="rules.jumpBasicBtn">
             기본규칙 다시 보기
           </button>
-          <button type="button" class="btn-primary-nav" data-jump-view="samples">
+          <button type="button" class="btn-primary-nav" data-jump-view="samples" data-i18n="intro.goSamplesBtn">
             텍스트 악보 샘플 둘러보기
           </button>
         </div>
@@ -1618,8 +1763,8 @@
 
     <!-- 4. 텍스트 악보 샘플 -->
     <div id="viewSamples" role="presentation" hidden>
-      <h2 id="samplesViewHeading" class="view-heading" tabindex="-1">텍스트 악보 샘플</h2>
-      <p class="view-lead">
+      <h2 id="samplesViewHeading" class="view-heading" tabindex="-1" data-i18n="samples.heading">텍스트 악보 샘플</h2>
+      <p class="view-lead" data-i18n="samples.lead">
         작성 규칙을 모두 익히기 전이라도 완성된 샘플로 피아고를 먼저 체감해 보실 수 있습니다. 각 샘플의 텍스트 악보를 펼쳐서 확인하거나 파일(.txt)로 내려받을 수 있으며, '피아고에게 첨부해보기' 버튼을 누르면 해당 샘플이 바로 첨부되면서 피아고 메인 화면으로 전환됩니다.
       </p>
 
@@ -1628,10 +1773,10 @@
       <div id="samplesContainer" role="presentation"></div>
 
       <div class="guide-actions" role="presentation">
-        <button type="button" class="btn-secondary-nav" data-jump-view="rules">
+        <button type="button" class="btn-secondary-nav" data-jump-view="rules" data-i18n="intro.goRulesBtn">
           텍스트 악보의 작성 규칙 보기
         </button>
-        <button type="button" class="btn-secondary-nav" data-jump-view="main">
+        <button type="button" class="btn-secondary-nav" data-jump-view="main" data-i18n="samples.goMainBtn">
           피아고 사용하기 화면으로 이동
         </button>
       </div>
@@ -1640,34 +1785,34 @@
     <!-- 하단 프로그램 정보·문의 및 피아노 음원 출처 -->
     <footer class="site-footer">
       <p class="footer-about">
-        <strong>피아고 (Piago)</strong>
+        <strong data-i18n="footer.about">피아고 (Piago)</strong>
       </p>
-      <p>
+      <p data-i18n="footer.maker">
         본 프로그램은 '솔개의 공방'에서 제작했습니다. 교육 및 학습 목적으로 자유로운 사용이 가능합니다.
       </p>
       <p>
-        프로그램에 대한 의견이나 문의는 <strong>pluskym (네이버 메일)</strong>으로 부탁드립니다.
+        <span data-i18n="footer.contactPrefix">프로그램에 대한 의견이나 문의는 </span><strong data-i18n="footer.contactStrong">pluskym (네이버 메일)</strong><span data-i18n="footer.contactSuffix">으로 부탁드립니다.</span>
       </p>
       <div class="footer-contact-actions" role="presentation">
         <button type="button" id="copyEmailBtn" class="btn-copy-email">
-          <span aria-hidden="true">📋</span> 문의 메일 주소 복사
+          <span aria-hidden="true">📋</span> <span data-i18n="footer.copyEmailBtn">문의 메일 주소 복사</span>
         </button>
       </div>
       <p id="copyEmailFeedback" class="footer-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></p>
       <p class="footer-credits">
-        피아노 음원: Salamander Grand Piano (Alexander Holm,
-        <a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener noreferrer">Tone.js MP3</a>) ·
+        <span data-i18n="footer.creditsPrefix">피아노 음원: Salamander Grand Piano (Alexander Holm, </span><a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener noreferrer">Tone.js MP3</a>) ·
         <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>
       </p>
     </footer>
 
     <!-- 로컬 Mac 실행 시에만 표시되는 프로그램 종료 버튼 -->
-    <button type="button" id="shutdownBtn" class="btn-shutdown" hidden>
+    <button type="button" id="shutdownBtn" class="btn-shutdown" hidden data-i18n="main.shutdownBtn">
       피아고 프로그램 종료
     </button>
   </main>
 
   <!-- 브라우저 내장 핵심 음악 엔진 (GitHub Pages 및 로컬 공용) -->
+  <script src="./js/i18n.js"></script>
   <script src="./js/parser.js"></script>
   <script src="./js/harmonizer.js"></script>
   <script src="./js/midi_builder.js"></script>
@@ -1677,7 +1822,16 @@
 
   <script>
     const melodyFileInput = document.getElementById('melodyFileInput');
+    const metaDescriptionEl = document.getElementById('metaDescription');
     const attachBtn = document.getElementById('attachBtn');
+
+    function t(key, params = null) {
+      return window.PiagoI18n ? window.PiagoI18n.t(key, params) : key;
+    }
+
+    function getCurrentLang() {
+      return window.PiagoI18n ? window.PiagoI18n.getLanguage() : 'ko';
+    }
     const fileBox = document.getElementById('fileBox');
     const fileNameDisplay = document.getElementById('fileNameDisplay');
     const statusBox = document.getElementById('statusBox');
@@ -1755,6 +1909,7 @@
     let selectedOptionId = 0; // 0 = 멜로디 단독, 1/2/3 = 선택한 코드 반주 스타일
     let isServerStopped = false;
     let isPlaying = false;
+    let isInitialIdleStatus = true;
 
     // Web Audio API 상태 (그랜드 피아노 로컬 샘플 재생 + 합성 폴백 + 경고 효과음 공용)
     let audioCtx = null;
@@ -1995,7 +2150,7 @@
       syncPlayStopButtons();
 
       if (updateMessage && currentSong) {
-        setStatus('idle', `재생을 정지했습니다. (${currentSong.title})`);
+        setStatus('idle', t('status.stopped', { title: currentSong.title }));
       }
     }
 
@@ -2120,7 +2275,7 @@
       }
       const harmonyOpt = withHarmony ? harmonyOptionsMap[selectedOptionId] : null;
       if (withHarmony && !harmonyOpt) {
-        setStatus('error', '먼저 코드 반주 스타일을 선택해 주세요.');
+        setStatus('error', t('status.selectHarmonyFirst'));
         return;
       }
 
@@ -2128,7 +2283,7 @@
 
       const ctx = ensureAudioContext();
       if (!ctx) {
-        setStatus('error', '이 브라우저에서는 오디오 재생 기능을 사용할 수 없습니다.');
+        setStatus('error', t('status.noAudioSupport'));
         return;
       }
 
@@ -2143,7 +2298,7 @@
         : [];
 
       if (playableEvents.length === 0 && playableChords.length === 0) {
-        setStatus('idle', `${startBar}마디 이후에 연주할 음표가 없습니다.`);
+        setStatus('idle', t('status.noNotesAfterBar', { bar: startBar }));
         return;
       }
 
@@ -2245,14 +2400,21 @@
         });
       }
 
-      const startNoteText = startBar > 1 ? `${startBar}마디부터 ` : '';
-      const modeText = harmonyOpt ? `${harmonyOpt.name} 코드 반주와 함께 ` : '멜로디만 ';
-      const metroText = useMetronome ? '(메트로놈 켜짐) ' : '';
-      setStatus('running', `${currentSong.title}을(를) ${startNoteText}${modeText}${metroText}재생 중입니다...`);
+      const startPart = startBar > 1 ? t('status.playStartPart', { bar: startBar }) : '';
+      const modePart = harmonyOpt
+        ? t('status.playModeHarmony', { styleName: harmonyOpt.name })
+        : t('status.playModeMelody');
+      const metroPart = useMetronome ? t('status.playMetroPart') : '';
+      setStatus('running', t('status.playingMelody', {
+        title: currentSong.title,
+        startPart,
+        modePart,
+        metroPart,
+      }));
 
       playbackFinishTimer = window.setTimeout(() => {
         stopPlayback(false);
-        setStatus('done', `재생이 완료되었습니다. (${currentSong.title})`);
+        setStatus('done', t('status.playDone', { title: currentSong.title }));
       }, Math.ceil((maxEndSec + 0.30) * 1000));
     }
 
@@ -2263,7 +2425,7 @@
 
       const selectedIds = getSelectedHarmonyVoiceIds();
       if (selectedIds.length === 0) {
-        setStatus('error', '재생할 성부를 하나 이상 선택해 주세요.');
+        setStatus('error', t('status.selectVoiceFirst'));
         return;
       }
 
@@ -2271,7 +2433,7 @@
 
       const ctx = ensureAudioContext();
       if (!ctx) {
-        setStatus('error', '이 브라우저에서는 오디오 재생 기능을 사용할 수 없습니다.');
+        setStatus('error', t('status.noAudioSupport'));
         return;
       }
 
@@ -2284,7 +2446,7 @@
       });
 
       if (allSelectedEvents.length === 0) {
-        setStatus('idle', '선택한 성부에 연주할 음표가 없습니다.');
+        setStatus('idle', t('status.noNotesInVoices'));
         return;
       }
 
@@ -2342,17 +2504,18 @@
       });
 
       const voiceSummary = selectedVoices.length === 4
-        ? '4성부 전체'
-        : selectedVoices.map((v) => v.label).join(', ');
-      setStatus('running', `${currentSong.title} (${voiceSummary})을(를) 재생 중입니다...`);
+        ? t('dyn.allFourVoices')
+        : selectedVoices.map((v) => (window.PiagoI18n ? window.PiagoI18n.getVoiceLabel(v.id) : v.label)).join(', ');
+      setStatus('running', t('status.playingHarmonyEx', { title: currentSong.title, voices: voiceSummary }));
 
       playbackFinishTimer = window.setTimeout(() => {
         stopPlayback(false);
-        setStatus('done', `재생이 완료되었습니다. (${currentSong.title} · ${voiceSummary})`);
+        setStatus('done', t('status.playHarmonyExDone', { title: currentSong.title, voices: voiceSummary }));
       }, Math.ceil((maxEndSec + 0.30) * 1000));
     }
 
-    function setStatus(state, message) {
+    function setStatus(state, message, isInitialIdle = false) {
+      isInitialIdleStatus = Boolean(isInitialIdle);
       statusBox.className = `status-box ${state}`;
       statusBox.textContent = message;
     }
@@ -2366,7 +2529,7 @@
       chordSummaryPre.textContent = '';
       chordSummaryPre.hidden = true;
       downloadChordTextBtn.hidden = true;
-      saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
+      saveTargetHint.textContent = t('main.saveTargetMelodyOnly');
       saveTargetHint.hidden = false;
       syncPlayStopButtons();
       syncCheckedCardStyles();
@@ -2375,12 +2538,12 @@
     function updateSelectedHarmonyDisplay() {
       const opt = harmonyOptionsMap[selectedOptionId];
       if (!opt) {
-        selectedHarmonyDesc.textContent = '반주를 포함하지 않고 멜로디 단독으로 듣거나 저장합니다.';
+        selectedHarmonyDesc.textContent = t('dyn.harmonyNoneDesc');
         selectedHarmonyDesc.hidden = false;
         chordSummaryPre.textContent = '';
         chordSummaryPre.hidden = true;
         downloadChordTextBtn.hidden = true;
-        saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
+        saveTargetHint.textContent = t('main.saveTargetMelodyOnly');
         saveTargetHint.hidden = false;
       } else {
         if (opt.description) {
@@ -2406,7 +2569,8 @@
       currentSourceFilenameStem = '';
       melodyFileInput.value = '';
       fileBox.classList.remove('has-file');
-      fileNameDisplay.textContent = "첨부된 파일 없음 ('텍스트 파일 첨부하기' 버튼을 눌러주세요)";
+      fileNameDisplay.textContent = t('main.noFile');
+      songTitleHeading.textContent = t('main.songInfoDefault');
       harmonyLengthWarning.textContent = '';
       harmonyLengthWarning.hidden = true;
       melodyMetaList.hidden = false;
@@ -2417,27 +2581,32 @@
       playerSection.hidden = true;
     }
 
-    function populateStartBarOptions(totalBars, hasPickup = false) {
+    function populateStartBarOptions(totalBars, hasPickup = false, preserveValue = null) {
+      const prevVal = preserveValue !== null ? String(preserveValue) : null;
       startBarSelect.innerHTML = '';
       for (let i = 1; i <= totalBars; i += 1) {
         const opt = document.createElement('option');
         opt.value = String(i);
         if (i === 1) {
-          opt.textContent = hasPickup ? '1마디 (처음부터 · 못갖춘마디)' : '1마디 (처음부터)';
+          opt.textContent = hasPickup ? t('dyn.startBarFirstPickup') : t('dyn.startBarFirst');
         } else {
-          opt.textContent = `${i}마디부터`;
+          opt.textContent = t('dyn.startBarN', { bar: i });
         }
         startBarSelect.appendChild(opt);
+      }
+      if (prevVal && Number(prevVal) >= 1 && Number(prevVal) <= totalBars) {
+        startBarSelect.value = prevVal;
       }
     }
 
     function sanitizeFilename(name) {
-      const cleaned = String(name || '피아고_멜로디')
+      const fallback = t('dyn.defaultFilenameStem');
+      const cleaned = String(name || fallback)
         .normalize('NFC')
         .replace(/[\\/:*?"<>|\r\n\t]/g, ' ')
         .replace(/\s+/g, ' ')
         .replace(/^[ .]+|[ .]+$/g, '');
-      return cleaned || '피아고_멜로디';
+      return cleaned || fallback;
     }
 
     function bytesToBase64(bytes) {
@@ -2540,7 +2709,7 @@
     useNondiatonicCheckbox.addEventListener('change', () => {
       if (useNondiatonicCheckbox.checked && !useSecondaryCheckbox.checked) {
         useSecondaryCheckbox.checked = true;
-        setStatus('idle', '논다이아토닉 코드 포함을 선택하여 부3화음도 함께 선택되었습니다.');
+        setStatus('idle', t('status.nondiatonicLinked'));
       }
       syncCheckedCardStyles();
     });
@@ -2548,7 +2717,7 @@
     useSecondaryCheckbox.addEventListener('change', () => {
       if (!useSecondaryCheckbox.checked && useNondiatonicCheckbox.checked) {
         useNondiatonicCheckbox.checked = false;
-        setStatus('idle', '부3화음 포함을 해제하여 논다이아토닉 코드도 함께 해제되었습니다.');
+        setStatus('idle', t('status.secondaryUnlinked'));
       }
       syncCheckedCardStyles();
     });
@@ -2564,9 +2733,9 @@
         updateSelectedHarmonyDisplay();
         const opt = harmonyOptionsMap[selectedOptionId];
         if (opt) {
-          setStatus('idle', `${opt.name}을 선택했습니다. '선택한 반주와 함께 듣기'로 확인해 보세요.`);
+          setStatus('idle', t('status.harmonyStyleSelected', { styleName: opt.name }));
         } else {
-          setStatus('idle', '반주 없이 멜로디만 사용하도록 전환했습니다.');
+          setStatus('idle', t('status.harmonyStyleNone'));
         }
       });
     });
@@ -2577,14 +2746,10 @@
       melodyFileInput.click();
     });
 
-    function loadParsedTextSource(text, normalizedName, options = {}) {
-      const { isSample = false } = options;
-      const songData = window.PiagoParser.parseMelodyText(text);
-
-      currentSong = songData;
-      currentSourceFilenameStem = normalizedName.replace(/\.txt$/i, '');
-      fileBox.classList.add('has-file');
-      fileNameDisplay.textContent = normalizedName;
+    function renderCurrentSongMetaUI() {
+      if (!currentSong) return;
+      const i18n = window.PiagoI18n;
+      const lang = getCurrentLang();
       songTitleHeading.textContent = currentSong.title;
 
       if (currentSong.mode === 'harmony_exercise') {
@@ -2593,14 +2758,22 @@
         melodyOnlyControls.hidden = true;
         harmonyExerciseControls.hidden = false;
 
-        metaHarmonyTempo.textContent = currentSong.tempo.display_name;
-        metaHarmonyLength.textContent = `${currentSong.total_beats_text} (약 ${currentSong.total_seconds}초)`;
-        metaHarmonyNotes.textContent = `총 ${currentSong.total_notes}음`;
+        const beatsText = i18n ? i18n.formatBeatsText(currentSong.total_beats, lang) : currentSong.total_beats_text;
+        metaHarmonyTempo.textContent = i18n ? i18n.formatTempoDisplay(currentSong.tempo, lang) : currentSong.tempo.display_name;
+        metaHarmonyLength.textContent = t('dyn.harmonyLength', { beatsText, seconds: currentSong.total_seconds });
+        metaHarmonyNotes.textContent = t('dyn.totalNotes', { notes: currentSong.total_notes });
 
+        const partsList = [];
         (currentSong.voices || []).forEach((v) => {
-          const voiceText = `${v.label} (${v.note_count}음 · ${v.total_beats_text})`;
+          const voiceLabel = i18n ? i18n.getVoiceLabel(v.id, lang) : v.label;
+          const vBeatsText = i18n ? i18n.formatBeatsText(v.total_beats, lang) : v.total_beats_text;
+          partsList.push(`${voiceLabel} ${vBeatsText}`);
+          const voiceText = t('dyn.voiceOption', {
+            label: voiceLabel,
+            notes: v.note_count,
+            beatsText: vBeatsText,
+          });
           if (voiceCheckboxes[v.id]) {
-            voiceCheckboxes[v.id].checked = true;
             voiceCheckboxes[v.id].setAttribute('aria-label', voiceText);
           }
           if (voiceLabels[v.id]) {
@@ -2608,8 +2781,8 @@
           }
         });
 
-        if (currentSong.length_mismatch && currentSong.length_warning) {
-          harmonyLengthWarning.textContent = currentSong.length_warning;
+        if (currentSong.length_mismatch) {
+          harmonyLengthWarning.textContent = t('parser.harmonyLengthWarning', { parts: partsList.join(', ') });
           harmonyLengthWarning.hidden = false;
         } else {
           harmonyLengthWarning.textContent = '';
@@ -2618,18 +2791,6 @@
 
         saveTargetHint.textContent = '';
         saveTargetHint.hidden = true;
-        playerSection.hidden = false;
-        syncPlayStopButtons();
-        syncCheckedCardStyles();
-
-        const prefix = isSample ? '샘플 첨부 완료' : '화성풀이 검토 완료';
-        const baseDoneMsg = `${prefix} (${currentSong.title} · 4성부 · ${currentSong.tempo.label} · ${currentSong.total_beats_text}) - 재생할 성부를 선택해 화음을 들어보세요.`;
-        setStatus(
-          'done',
-          currentSong.length_mismatch && currentSong.length_warning
-            ? `${baseDoneMsg} ${currentSong.length_warning}`
-            : baseDoneMsg
-        );
       } else {
         melodyMetaList.hidden = false;
         harmonyMetaList.hidden = true;
@@ -2638,24 +2799,111 @@
         harmonyLengthWarning.textContent = '';
         harmonyLengthWarning.hidden = true;
 
-        metaKey.textContent = currentSong.key.display_name;
-        metaTimeSig.textContent = currentSong.time_signature.display_name;
-        metaTempo.textContent = currentSong.tempo.display_name;
+        metaKey.textContent = i18n ? i18n.formatKeyDisplay(currentSong.key, lang) : currentSong.key.display_name;
+        metaTimeSig.textContent = i18n ? i18n.formatTimeSigDisplay(currentSong.time_signature, lang, false) : currentSong.time_signature.display_name;
+        metaTempo.textContent = i18n ? i18n.formatTempoDisplay(currentSong.tempo, lang) : currentSong.tempo.display_name;
         metaBars.textContent = currentSong.has_pickup
-          ? `총 ${currentSong.total_bars}마디 (못갖춘마디 포함 · ${currentSong.total_notes}음)`
-          : `총 ${currentSong.total_bars}마디 (${currentSong.total_notes}음)`;
+          ? t('dyn.barsCountPickup', { bars: currentSong.total_bars, notes: currentSong.total_notes })
+          : t('dyn.barsCount', { bars: currentSong.total_bars, notes: currentSong.total_notes });
 
-        populateStartBarOptions(currentSong.total_bars, Boolean(currentSong.has_pickup));
-        saveTargetHint.textContent = '현재 저장 대상: 멜로디 단독';
-        saveTargetHint.hidden = false;
-        playerSection.hidden = false;
-        syncPlayStopButtons();
-        syncCheckedCardStyles();
+        const prevStartBar = startBarSelect.value || '1';
+        populateStartBarOptions(currentSong.total_bars, Boolean(currentSong.has_pickup), prevStartBar);
 
-        const prefix = isSample ? '샘플 첨부 완료' : '검토 완료';
+        const optIds = Object.keys(harmonyOptionsMap);
+        if (optIds.length > 0) {
+          const pickupSet = new Set(
+            (currentSong.bars || []).filter((b) => b.is_pickup).map((b) => b.bar_number)
+          );
+          optIds.forEach((idKey) => {
+            const opt = harmonyOptionsMap[idKey];
+            if (!opt) return;
+            opt.name = i18n ? i18n.getStyleName(opt.option_id, lang) : opt.name;
+            if (window.PiagoHarmonizer && typeof window.PiagoHarmonizer.buildBarSummaryLines === 'function') {
+              opt.summary_text = window.PiagoHarmonizer.buildBarSummaryLines(
+                opt.chords || [],
+                parseInt(currentSong.total_bars, 10),
+                pickupSet,
+                lang
+              );
+            }
+            if (harmonyLabels[opt.option_id]) {
+              harmonyLabels[opt.option_id].textContent = opt.name;
+            }
+            const radioEl = document.getElementById(`harmonyOpt${opt.option_id}`);
+            if (radioEl) {
+              radioEl.setAttribute('aria-label', opt.name);
+            }
+          });
+          updateSelectedHarmonyDisplay();
+        } else {
+          saveTargetHint.textContent = t('main.saveTargetMelodyOnly');
+          saveTargetHint.hidden = false;
+        }
+      }
+    }
+
+    function loadParsedTextSource(text, normalizedName, options = {}) {
+      const { isSample = false, parserMode = null } = options;
+      const lang = getCurrentLang();
+      const parseOpts = { lang };
+      if (parserMode) {
+        parseOpts.parserMode = parserMode;
+      }
+      const songData = window.PiagoParser.parseMelodyText(text, parseOpts);
+
+      currentSong = songData;
+      currentSourceFilenameStem = normalizedName.replace(/\.txt$/i, '');
+      fileBox.classList.add('has-file');
+      fileNameDisplay.textContent = normalizedName;
+
+      if (currentSong.mode === 'harmony_exercise') {
+        (currentSong.voices || []).forEach((v) => {
+          if (voiceCheckboxes[v.id]) {
+            voiceCheckboxes[v.id].checked = true;
+          }
+        });
+      }
+
+      renderCurrentSongMetaUI();
+      if (currentSong.mode !== 'harmony_exercise') {
+        populateStartBarOptions(currentSong.total_bars, Boolean(currentSong.has_pickup), '1');
+      }
+      playerSection.hidden = false;
+      syncPlayStopButtons();
+      syncCheckedCardStyles();
+
+      const i18n = window.PiagoI18n;
+      if (currentSong.mode === 'harmony_exercise') {
+        const prefix = isSample ? t('status.prefixSample') : t('status.prefixHarmonyDone');
+        const tempoShort = i18n ? i18n.formatTempoShort(currentSong.tempo, lang) : currentSong.tempo.label;
+        const beatsText = i18n ? i18n.formatBeatsText(currentSong.total_beats, lang) : currentSong.total_beats_text;
+        const baseDoneMsg = t('status.harmonyExLoaded', {
+          prefix,
+          title: currentSong.title,
+          tempo: tempoShort,
+          beatsText,
+        });
         setStatus(
           'done',
-          `${prefix} (${currentSong.title} · ${currentSong.key.korean_name} · ${currentSong.time_signature.korean_label} · ${currentSong.tempo.label} · 총 ${currentSong.total_bars}마디) - 멜로디를 들어보거나 아래에서 코드 반주를 만들어 보세요.`
+          currentSong.length_mismatch && harmonyLengthWarning.textContent
+            ? `${baseDoneMsg} ${harmonyLengthWarning.textContent}`
+            : baseDoneMsg
+        );
+      } else {
+        const prefix = isSample ? t('status.prefixSample') : t('status.prefixMelodyDone');
+        const keyShort = i18n ? i18n.formatKeyShort(currentSong.key, lang) : currentSong.key.korean_name;
+        const timeShort = i18n ? i18n.formatTimeSigShort(currentSong.time_signature, lang) : currentSong.time_signature.korean_label;
+        const tempoShort = i18n ? i18n.formatTempoShort(currentSong.tempo, lang) : currentSong.tempo.label;
+        setStatus(
+          'done',
+          t('status.melodyLoaded', {
+            prefix,
+            title: currentSong.title,
+            key: keyShort,
+            timeSig: timeShort,
+            tempo: tempoShort,
+            bars: currentSong.total_bars,
+          })
         );
       }
     }
@@ -2672,30 +2920,30 @@
       const normalizedName = file.name.normalize('NFC');
       if (!normalizedName.toLowerCase().endsWith('.txt')) {
         clearLoadedSong();
-        showValidationAlert('텍스트 파일(.txt)만 첨부할 수 있습니다. .txt 파일을 선택해 주세요.');
+        showValidationAlert(t('status.onlyTxtAllowed'));
         return;
       }
 
       if (file.size === 0) {
         clearLoadedSong();
-        showValidationAlert('파일 내용이 비어 있습니다. 기본 곡 정보와 멜로디를 입력해 주세요.');
+        showValidationAlert(t('status.emptyFile'));
         return;
       }
 
       if (file.size > MAX_TEXT_FILE_BYTES) {
         clearLoadedSong();
-        showValidationAlert('텍스트 파일 용량이 너무 큽니다. 2MB 이하의 텍스트 파일을 첨부해 주세요.');
+        showValidationAlert(t('status.fileTooLarge'));
         return;
       }
 
       attachBtn.disabled = true;
       playerSection.hidden = true;
       resetHarmonyUI();
-      setStatus('running', `멜로디 표기 규칙을 검토하는 중입니다... (${normalizedName})`);
+      setStatus('running', t('status.validatingFile', { filename: normalizedName }));
 
       try {
         const arrBuf = await file.arrayBuffer();
-        const text = window.PiagoParser.decodeTextBytes(new Uint8Array(arrBuf));
+        const text = window.PiagoParser.decodeTextBytes(new Uint8Array(arrBuf), { lang: getCurrentLang() });
         loadParsedTextSource(text, normalizedName, { isSample: false });
       } catch (err) {
         clearLoadedSong();
@@ -2703,7 +2951,7 @@
           showValidationAlert(err.message);
         } else {
           console.error(err);
-          showValidationAlert(`오류가 발생했습니다: ${err.message || err}`);
+          showValidationAlert(t('status.unexpectedError', { error: err.message || err }));
         }
       } finally {
         if (!isServerStopped) {
@@ -2721,7 +2969,7 @@
       stopPlayback(false);
 
       harmonizeBtn.disabled = true;
-      setStatus('running', '멜로디에 어울리는 코드 반주 3가지 스타일을 생성하는 중입니다...');
+      setStatus('running', t('status.harmonizing'));
 
       try {
         const result = window.PiagoHarmonizer.generateHarmonyOptions(currentSong, {
@@ -2729,6 +2977,7 @@
           use_nondiatonic: useNondiatonicCheckbox.checked,
           max_chords_per_bar: parseInt(maxChordsSelect.value, 10) || 2,
           use_cadence: useCadenceCheckbox.checked,
+          lang: getCurrentLang(),
         });
 
         harmonyOptionsMap = {};
@@ -2749,17 +2998,21 @@
         updateSelectedHarmonyDisplay();
 
         const scopeText = result.settings.use_nondiatonic
-          ? '주3화음·부3화음·논다이아토닉'
-          : (result.settings.use_secondary ? '주3화음·부3화음' : '주3화음');
-        const cadenceText = result.settings.use_cadence ? '종지 적용' : '종지 미적용';
+          ? t('dyn.scopeNondiatonic')
+          : (result.settings.use_secondary ? t('dyn.scopeSecondary') : t('dyn.scopePrimary'));
+        const cadenceText = result.settings.use_cadence ? t('dyn.cadenceOn') : t('dyn.cadenceOff');
 
         setStatus(
           'done',
-          `코드 반주 3가지 스타일 생성 완료 (${scopeText} · 마디당 최대 ${result.settings.max_chords_per_bar}개 · ${cadenceText}) - 아래에서 1번~3번 스타일을 선택해 들어보세요.`
+          t('status.harmonizedDone', {
+            scope: scopeText,
+            maxChords: result.settings.max_chords_per_bar,
+            cadence: cadenceText,
+          })
         );
       } catch (err) {
         console.error(err);
-        showValidationAlert(`코드 반주 생성 오류: ${err.message || err}`);
+        showValidationAlert(t('status.harmonizeError', { error: err.message || err }));
       } finally {
         if (!isServerStopped) {
           harmonizeBtn.disabled = false;
@@ -2803,13 +3056,13 @@
         syncCheckedCardStyles();
         const selectedIds = getSelectedHarmonyVoiceIds();
         if (selectedIds.length === 0) {
-          setStatus('idle', '재생할 성부를 하나 이상 선택해 주세요.');
+          setStatus('idle', t('status.selectVoiceFirst'));
         } else if (currentSong && currentSong.mode === 'harmony_exercise') {
           const names = (currentSong.voices || [])
             .filter((v) => selectedIds.includes(v.id))
-            .map((v) => v.label)
+            .map((v) => (window.PiagoI18n ? window.PiagoI18n.getVoiceLabel(v.id) : v.label))
             .join(', ');
-          setStatus('idle', `재생 성부 선택: ${names}`);
+          setStatus('idle', t('status.voicesSelected', { names }));
         }
       });
     });
@@ -2826,7 +3079,7 @@
         : null;
 
       if (isChordText && !harmonyOpt) {
-        setStatus('error', '먼저 코드 반주 스타일을 선택해 주세요.');
+        setStatus('error', t('status.selectHarmonyFirst'));
         return;
       }
 
@@ -2839,20 +3092,20 @@
       let mimeType;
 
       if (isChordText) {
-        formatLabel = '코드 진행 풀이 텍스트(.txt)';
+        formatLabel = t('dyn.formatChordText');
         const safeBase = sanitizeFilename(currentSourceFilenameStem || currentSong.title);
         outputFilename = `${safeBase}_${harmonyOpt.name}.txt`;
         mimeType = 'text/plain;charset=utf-8';
       } else {
-        formatLabel = isXml ? '시벨리우스 악보(.musicxml)' : '미디(.mid)';
+        formatLabel = isXml ? t('dyn.formatMusicXml') : t('dyn.formatMidi');
         const safeTitle = sanitizeFilename(currentSong.title);
-        const suffix = harmonyOpt ? `_코드반주_${harmonyOpt.option_id}번스타일` : '';
+        const suffix = harmonyOpt ? t('dyn.harmonyFileSuffix', { id: harmonyOpt.option_id }) : '';
         const ext = isXml ? 'musicxml' : 'mid';
         outputFilename = `${safeTitle}${suffix}.${ext}`;
         mimeType = isXml ? 'application/vnd.recordare.musicxml+xml' : 'audio/midi';
       }
 
-      setStatus('running', `${formatLabel} 파일을 준비하는 중입니다...`);
+      setStatus('running', t('status.preparingFile', { format: formatLabel }));
 
       try {
         let bytes;
@@ -2876,16 +3129,16 @@
           });
           const data = await response.json();
           if (!response.ok || !data.success) {
-            throw new Error(data.error || '파일 저장 중 오류가 발생했습니다.');
+            throw new Error(data.error || t('status.saveFailed'));
           }
-          setStatus('done', `${formatLabel} 저장 완료 ('save files' 폴더 / ${data.filename})`);
+          setStatus('done', t('status.savedLocal', { format: formatLabel, filename: data.filename }));
         } else {
           triggerBrowserDownload(bytes, outputFilename, mimeType);
-          setStatus('done', `${formatLabel} 다운로드 시작 (${outputFilename})`);
+          setStatus('done', t('status.downloadStarted', { format: formatLabel, filename: outputFilename }));
         }
       } catch (err) {
         console.error(err);
-        showValidationAlert(`저장 오류: ${err.message || err}`);
+        showValidationAlert(t('status.saveError', { error: err.message || err }));
       } finally {
         if (!isServerStopped) {
           downloadMusicXmlBtn.disabled = false;
@@ -2941,7 +3194,7 @@
       } catch (_err) {
         // 이미 종료된 경우 무시
       }
-      setStatus('idle', '피아고 서버가 종료되었습니다. 이제 브라우저 창을 닫으셔도 됩니다.');
+      setStatus('idle', t('status.serverStopped'));
     });
 
     // 문의 이메일 주소 복사 (HTML 원문에 완성된 이메일 문자열을 직접 노출하지 않음)
@@ -3010,9 +3263,9 @@
         const address = `${CONTACT_EMAIL_PARTS[0]}@${CONTACT_EMAIL_PARTS[1]}.${CONTACT_EMAIL_PARTS[2]}`;
         const copied = await copyTextToClipboard(address);
         if (copied) {
-          showCopyEmailFeedback('문의 이메일 주소가 복사되었습니다.', false);
+          showCopyEmailFeedback(t('status.emailCopied'), false);
         } else {
-          showCopyEmailFeedback('자동 복사에 실패했습니다. 네이버 메일 아이디(pluskym)를 직접 입력해 주세요.', true);
+          showCopyEmailFeedback(t('status.emailCopyFailed'), true);
         }
       });
     }
@@ -3188,7 +3441,7 @@
           if (!sec.exampleCode) return;
           const label = document.createElement('p');
           label.className = 'rules-example-label';
-          label.textContent = sec.exampleLabel || '작성 예시';
+          label.textContent = sec.exampleLabel || t('rules.exampleDefault');
           card.appendChild(label);
 
           const pre = document.createElement('pre');
@@ -3216,7 +3469,7 @@
           sec.notes.forEach((noteText) => {
             const noteEl = document.createElement('p');
             noteEl.className = 'rules-note-text';
-            noteEl.textContent = `참고: ${noteText}`;
+            noteEl.textContent = `${t('rules.notePrefix')}${noteText}`;
             card.appendChild(noteEl);
           });
         }
@@ -3248,8 +3501,16 @@
       }
     }
 
+    function getActiveRulesBundle() {
+      if (!window.PiagoRulesData) return null;
+      if (typeof window.PiagoRulesData.getRulesBundle === 'function') {
+        return window.PiagoRulesData.getRulesBundle(getCurrentLang());
+      }
+      return window.PiagoRulesData;
+    }
+
     function downloadRulesTextFile(kind) {
-      const data = window.PiagoRulesData;
+      const data = getActiveRulesBundle();
       if (!data) return;
 
       let filename;
@@ -3258,30 +3519,32 @@
       if (kind === 'basic') {
         filename = data.basicMeta.filename;
         content = data.getBasicText();
-        label = '기본규칙';
+        label = t('rules.downloadBasicLabel');
       } else if (kind === 'advanced') {
         filename = data.advancedMeta.filename;
         content = data.getAdvancedText();
-        label = '심화규칙';
+        label = t('rules.downloadAdvancedLabel');
       } else {
         filename = data.fullFilename;
         content = data.getFullText();
-        label = '전체 규칙 합본';
+        label = t('rules.downloadFullLabel');
       }
 
       const bytes = new TextEncoder().encode(content);
       triggerBrowserDownload(bytes, filename, 'text/plain;charset=utf-8');
-      showRulesDownloadFeedback(`${label} 텍스트 파일(${filename}) 다운로드를 시작했습니다.`);
+      showRulesDownloadFeedback(t('status.rulesDownloaded', { label, filename }));
     }
 
-    if (window.PiagoRulesData) {
-      if (rulesBasicHeading) rulesBasicHeading.textContent = window.PiagoRulesData.basicMeta.heading;
-      if (rulesBasicIntro) rulesBasicIntro.textContent = window.PiagoRulesData.basicMeta.intro;
-      if (rulesAdvancedHeading) rulesAdvancedHeading.textContent = window.PiagoRulesData.advancedMeta.heading;
-      if (rulesAdvancedIntro) rulesAdvancedIntro.textContent = window.PiagoRulesData.advancedMeta.intro;
+    function renderRulesScreen() {
+      const data = getActiveRulesBundle();
+      if (!data) return;
+      if (rulesBasicHeading) rulesBasicHeading.textContent = data.basicMeta.heading;
+      if (rulesBasicIntro) rulesBasicIntro.textContent = data.basicMeta.intro;
+      if (rulesAdvancedHeading) rulesAdvancedHeading.textContent = data.advancedMeta.heading;
+      if (rulesAdvancedIntro) rulesAdvancedIntro.textContent = data.advancedMeta.intro;
 
-      renderRuleSections(rulesBasicList, window.PiagoRulesData.basicSections);
-      renderRuleSections(rulesAdvancedList, window.PiagoRulesData.advancedSections);
+      renderRuleSections(rulesBasicList, data.basicSections);
+      renderRuleSections(rulesAdvancedList, data.advancedSections);
     }
 
     rulesLevelButtons.forEach((btn) => {
@@ -3346,7 +3609,11 @@
       resetHarmonyUI();
 
       try {
-        loadParsedTextSource(sample.text, sample.filename, { isSample: true });
+        const lang = getCurrentLang();
+        loadParsedTextSource(sample.text, sample.filename, {
+          isSample: true,
+          parserMode: sample.parserMode || (lang === 'ko' ? 'korean' : 'alphabet'),
+        });
         switchView('main', { moveFocus: false, updateHash: true });
         if (songTitleHeading) {
           songTitleHeading.focus();
@@ -3359,7 +3626,7 @@
           showValidationAlert(err.message);
         } else {
           console.error(err);
-          showValidationAlert(`샘플을 불러오는 중 오류가 발생했습니다: ${err.message || err}`);
+          showValidationAlert(t('status.sampleLoadError', { error: err.message || err }));
         }
       }
     }
@@ -3369,14 +3636,18 @@
       const content = `${sample.text}\n`;
       const bytes = new TextEncoder().encode(content);
       triggerBrowserDownload(bytes, sample.filename, 'text/plain;charset=utf-8');
-      showSamplesFeedback(`샘플 텍스트 파일(${sample.filename}) 다운로드를 시작했습니다.`);
+      showSamplesFeedback(t('status.sampleDownloaded', { filename: sample.filename }));
     }
 
     function renderSamplesScreen() {
       if (!samplesContainer || !window.PiagoSamplesData) return;
       samplesContainer.textContent = '';
 
-      window.PiagoSamplesData.groups.forEach((group) => {
+      const groups = typeof window.PiagoSamplesData.getGroups === 'function'
+        ? window.PiagoSamplesData.getGroups(getCurrentLang())
+        : window.PiagoSamplesData.groups;
+
+      groups.forEach((group) => {
         const groupWrap = document.createElement('div');
         groupWrap.className = 'sample-group';
         groupWrap.setAttribute('role', 'presentation');
@@ -3407,7 +3678,7 @@
 
           const rulesTagEl = document.createElement('p');
           rulesTagEl.className = 'sample-rules-tag';
-          rulesTagEl.textContent = `적용 규칙: ${sample.rulesUsed}`;
+          rulesTagEl.textContent = `${t('samples.rulesUsedPrefix')}${sample.rulesUsed}`;
           card.appendChild(rulesTagEl);
 
           const actionsWrap = document.createElement('div');
@@ -3418,10 +3689,10 @@
           const attachSampleBtn = document.createElement('button');
           attachSampleBtn.type = 'button';
           attachSampleBtn.className = 'btn-sample-attach';
-          attachSampleBtn.setAttribute('aria-label', `${sample.title}, 피아고에게 첨부해보기`);
+          attachSampleBtn.setAttribute('aria-label', t('samples.attachBtnAria', { title: sample.title }));
           const attachVisual = document.createElement('span');
           attachVisual.setAttribute('aria-hidden', 'true');
-          attachVisual.textContent = '🎹 피아고에게 첨부해보기';
+          attachVisual.textContent = `🎹 ${t('samples.attachBtn')}`;
           attachSampleBtn.appendChild(attachVisual);
           attachSampleBtn.addEventListener('click', () => attachSampleToPiago(sample));
           actionsWrap.appendChild(attachSampleBtn);
@@ -3434,7 +3705,7 @@
 
           const previewLabel = document.createElement('p');
           previewLabel.className = 'rules-example-label';
-          previewLabel.textContent = `텍스트 악보 원문 (${sample.filename})`;
+          previewLabel.textContent = t('samples.previewLabel', { filename: sample.filename });
           previewWrap.appendChild(previewLabel);
 
           const previewPre = document.createElement('pre');
@@ -3446,18 +3717,19 @@
           toggleBtn.type = 'button';
           toggleBtn.className = 'btn-sample-sub';
           toggleBtn.setAttribute('aria-expanded', 'false');
-          toggleBtn.setAttribute('aria-label', `${sample.title}, 악보 텍스트 보기`);
+          toggleBtn.setAttribute('aria-label', t('samples.toggleBtnAria', { title: sample.title, action: t('samples.showTextBtn') }));
           const toggleVisual = document.createElement('span');
           toggleVisual.setAttribute('aria-hidden', 'true');
-          toggleVisual.textContent = '👁 악보 텍스트 보기';
+          toggleVisual.textContent = `👁 ${t('samples.showTextBtn')}`;
           toggleBtn.appendChild(toggleVisual);
           toggleBtn.addEventListener('click', () => {
             const willOpen = previewWrap.hidden;
             previewWrap.hidden = !willOpen;
             toggleBtn.classList.toggle('is-open', willOpen);
             toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-            toggleBtn.setAttribute('aria-label', `${sample.title}, ${willOpen ? '악보 텍스트 숨기기' : '악보 텍스트 보기'}`);
-            toggleVisual.textContent = willOpen ? '🙈 악보 텍스트 숨기기' : '👁 악보 텍스트 보기';
+            const actionText = willOpen ? t('samples.hideTextBtn') : t('samples.showTextBtn');
+            toggleBtn.setAttribute('aria-label', t('samples.toggleBtnAria', { title: sample.title, action: actionText }));
+            toggleVisual.textContent = willOpen ? `🙈 ${actionText}` : `👁 ${actionText}`;
           });
           actionsWrap.appendChild(toggleBtn);
 
@@ -3465,10 +3737,10 @@
           const downloadBtn = document.createElement('button');
           downloadBtn.type = 'button';
           downloadBtn.className = 'btn-sample-sub';
-          downloadBtn.setAttribute('aria-label', `${sample.title}, 텍스트 파일 다운로드`);
+          downloadBtn.setAttribute('aria-label', t('samples.downloadBtnAria', { title: sample.title }));
           const downloadVisual = document.createElement('span');
           downloadVisual.setAttribute('aria-hidden', 'true');
-          downloadVisual.textContent = '💾 파일 다운로드 (.txt)';
+          downloadVisual.textContent = `💾 ${t('samples.downloadBtn')}`;
           downloadBtn.appendChild(downloadVisual);
           downloadBtn.addEventListener('click', () => downloadSampleTextFile(sample));
           actionsWrap.appendChild(downloadBtn);
@@ -3482,7 +3754,183 @@
       });
     }
 
-    renderSamplesScreen();
+    function applyLanguageToUI(langCode) {
+      const i18n = window.PiagoI18n;
+      const lang = i18n ? i18n.normalizeLang(langCode || i18n.getLanguage()) : 'ko';
+
+      document.title = t('meta.title');
+      if (metaDescriptionEl) {
+        metaDescriptionEl.setAttribute('content', t('meta.description'));
+      }
+
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (key) {
+          el.textContent = t(key);
+        }
+      });
+
+      document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+        const key = el.getAttribute('data-i18n-aria');
+        if (key) {
+          el.setAttribute('aria-label', t(key));
+        }
+      });
+
+      if (!currentSong) {
+        fileNameDisplay.textContent = t('main.noFile');
+        songTitleHeading.textContent = t('main.songInfoDefault');
+        saveTargetHint.textContent = t('main.saveTargetMelodyOnly');
+        [1, 2, 3].forEach((id) => {
+          const styleName = i18n ? i18n.getStyleName(id, lang) : `${id}번 스타일`;
+          if (harmonyLabels[id]) {
+            harmonyLabels[id].textContent = styleName;
+          }
+          const radioEl = document.getElementById(`harmonyOpt${id}`);
+          if (radioEl) {
+            radioEl.setAttribute('aria-label', styleName);
+          }
+        });
+        ['soprano', 'alto', 'tenor', 'bass'].forEach((vId) => {
+          const vLabel = i18n ? i18n.getVoiceLabel(vId, lang) : vId;
+          if (voiceLabels[vId]) {
+            voiceLabels[vId].textContent = vLabel;
+          }
+          if (voiceCheckboxes[vId]) {
+            voiceCheckboxes[vId].setAttribute('aria-label', vLabel);
+          }
+        });
+      } else {
+        renderCurrentSongMetaUI();
+      }
+
+      if (isInitialIdleStatus) {
+        setStatus('idle', t('main.statusIdle'), true);
+      }
+
+      renderRulesScreen();
+      renderSamplesScreen();
+    }
+
+    // 타이틀 하단 펼침 버튼 방식 언어 선택 인터페이스 (1단계: UI 및 localStorage 저장 연동)
+    const langSwitcher = document.getElementById('langSwitcher');
+    const langToggleBtn = document.getElementById('langToggleBtn');
+    const langToggleLabel = document.getElementById('langToggleLabel');
+    const langOptionList = document.getElementById('langOptionList');
+    const langOptionButtons = Array.from(document.querySelectorAll('.lang-option-btn[data-lang]'));
+    const langFeedback = document.getElementById('langFeedback');
+    let langFeedbackShowTimer = null;
+    let langFeedbackHideTimer = null;
+
+    function showLangFeedback(message, htmlLang) {
+      if (!langFeedback) return;
+      if (langFeedbackShowTimer !== null) {
+        window.clearTimeout(langFeedbackShowTimer);
+        langFeedbackShowTimer = null;
+      }
+      if (langFeedbackHideTimer !== null) {
+        window.clearTimeout(langFeedbackHideTimer);
+        langFeedbackHideTimer = null;
+      }
+      langFeedback.textContent = '';
+      if (htmlLang) {
+        langFeedback.setAttribute('lang', htmlLang);
+      }
+      langFeedback.hidden = false;
+
+      langFeedbackShowTimer = window.setTimeout(() => {
+        langFeedback.textContent = message;
+        langFeedbackShowTimer = null;
+      }, 40);
+
+      langFeedbackHideTimer = window.setTimeout(() => {
+        langFeedback.textContent = '';
+        langFeedback.hidden = true;
+        langFeedbackHideTimer = null;
+      }, 4500);
+    }
+
+    function setLangListOpen(isOpen) {
+      if (!langToggleBtn || !langOptionList) return;
+      langOptionList.hidden = !isOpen;
+      langToggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+
+    function syncLanguageSelectorUI(langCode) {
+      const i18n = window.PiagoI18n;
+      const info = i18n ? i18n.getLanguageInfo(langCode) : { code: 'ko', htmlLang: 'ko', nativeName: '한국어' };
+
+      if (langToggleLabel) {
+        langToggleLabel.textContent = info.nativeName;
+      }
+      if (langToggleBtn) {
+        langToggleBtn.setAttribute('lang', info.htmlLang);
+      }
+
+      langOptionButtons.forEach((btn) => {
+        const isCurrent = btn.dataset.lang === info.code;
+        btn.classList.toggle('is-selected', isCurrent);
+        if (isCurrent) {
+          btn.setAttribute('aria-current', 'true');
+        } else {
+          btn.removeAttribute('aria-current');
+        }
+      });
+    }
+
+    if (langToggleBtn && langOptionList) {
+      langToggleBtn.addEventListener('click', () => {
+        const willOpen = langOptionList.hidden;
+        setLangListOpen(willOpen);
+      });
+
+      langOptionButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetLang = btn.dataset.lang;
+          const i18n = window.PiagoI18n;
+          const result = i18n
+            ? i18n.setLanguage(targetLang)
+            : { lang: targetLang, info: { code: targetLang, htmlLang: targetLang, nativeName: btn.textContent, changedMessage: '' } };
+
+          syncLanguageSelectorUI(result.lang);
+          setLangListOpen(false);
+          langToggleBtn.focus();
+
+          if (result.info && result.info.changedMessage) {
+            showLangFeedback(result.info.changedMessage, result.info.htmlLang);
+          }
+        });
+      });
+
+      if (langSwitcher) {
+        langSwitcher.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !langOptionList.hidden) {
+            e.preventDefault();
+            setLangListOpen(false);
+            langToggleBtn.focus();
+          }
+        });
+      }
+
+      document.addEventListener('click', (e) => {
+        if (!langOptionList.hidden && langSwitcher && !langSwitcher.contains(e.target)) {
+          setLangListOpen(false);
+        }
+      });
+    }
+
+    if (window.PiagoI18n) {
+      const initialLang = window.PiagoI18n.getLanguage();
+      syncLanguageSelectorUI(initialLang);
+      applyLanguageToUI(initialLang);
+      window.PiagoI18n.onChange((nextLang) => {
+        syncLanguageSelectorUI(nextLang);
+        applyLanguageToUI(nextLang);
+      });
+    } else {
+      renderRulesScreen();
+      renderSamplesScreen();
+    }
 
     syncCheckedCardStyles();
   </script>
