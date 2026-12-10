@@ -614,8 +614,24 @@
     sync_anticipation_lead: [-0.60, -0.25],
   };
 
-  function scoreEmission(chord, slotNotes, keyDiatonicPcs, styleCfg, isFirstSlot, isLastSlot, isPenultimateSlot, useCadence, mode, pyMod) {
+  function scoreEmission(
+    chord,
+    slotNotes,
+    keyDiatonicPcs,
+    styleCfg,
+    isFirstSlot,
+    isLastSlot,
+    isPenultimateSlot,
+    useCadence,
+    mode,
+    pyMod,
+    slotCtx
+  ) {
     let score = 0.0;
+    const ctx = slotCtx || {};
+    const isPhraseEnd = Boolean(ctx.is_phrase_end);
+    const isPhrasePenult = Boolean(ctx.is_phrase_penult);
+    const cadenceWeight = styleCfg.cadence_weight !== undefined ? styleCfg.cadence_weight : 1.0;
 
     if (slotNotes.length > 0) {
       let totalW = 0.0;
@@ -668,40 +684,118 @@
       } else if (chord.func === 'T') {
         score += 0.8;
       } else if (chord.func === 'SEC_D') {
+        score -= 4.5;
+      } else if (chord.tier === 'nondiatonic') {
         score -= 3.5;
       }
     }
 
+    // 1) 곡 종지 문법 강화 (정격·변격 종지 및 단조 이끔음 딸림화음 V/V7 우선)
     if (useCadence) {
       if (isLastSlot) {
         if (chord.id === tonicId) {
-          score += 9.0;
+          score += 9.5;
         } else {
-          score -= 5.0;
+          score -= 5.5;
+        }
+        if (chord.func === 'SEC_D') {
+          score -= 4.5;
+        } else if (chord.tier === 'nondiatonic') {
+          score -= 3.5;
         }
       } else if (isPenultimateSlot) {
         if (chord.func === 'D') {
-          score += 3.2;
+          score += 3.8 * cadenceWeight;
           if (chord.id === 'V7') {
             score += styleCfg.v7_cadence_bonus !== undefined ? styleCfg.v7_cadence_bonus : 0.6;
           }
+          if (mode === 'minor') {
+            score += 1.2 * cadenceWeight;
+          }
+        } else if (chord.func === 'D_NAT' && mode === 'minor') {
+          score -= 2.8 * cadenceWeight;
         } else if (chord.func === 'SD') {
-          score += 1.0;
+          score += (chord.id === 'IV' || chord.id === 'iv') ? 0.9 : 0.3;
+        } else if (chord.func === 'SEC_D') {
+          score -= 3.5;
         }
       }
-    } else if (isLastSlot && chord.func === 'SEC_D') {
-      score -= 3.5;
+    } else if (isLastSlot) {
+      if (chord.func === 'SEC_D') {
+        score -= 4.5;
+      } else if (chord.tier === 'nondiatonic') {
+        score -= 3.0;
+      }
+    }
+
+    // 2) 곡 중간 악구 끝 종지 문법 (반종지 V/V7 또는 정격종지 I/i 우선, 미해결 논다이아토닉 억제)
+    if (!isLastSlot && isPhraseEnd) {
+      if (chord.id === tonicId) {
+        score += 1.8 * cadenceWeight;
+      } else if (chord.func === 'D') {
+        score += 1.6 * cadenceWeight;
+        if (mode === 'minor') {
+          score += 0.9 * cadenceWeight;
+        }
+      } else if (chord.func === 'D_NAT' && mode === 'minor') {
+        score -= 1.6 * cadenceWeight;
+      } else if (chord.func === 'SEC_D') {
+        score -= 4.8;
+      } else if (chord.tier === 'nondiatonic') {
+        score -= 4.2;
+      }
+    } else if (!isPenultimateSlot && isPhrasePenult) {
+      if (chord.func === 'D') {
+        score += 0.8 * cadenceWeight;
+        if (mode === 'minor') {
+          score += 0.5 * cadenceWeight;
+        }
+      } else if (chord.func === 'SD') {
+        score += 0.5 * cadenceWeight;
+      } else if (chord.func === 'D_NAT' && mode === 'minor') {
+        score -= 0.9 * cadenceWeight;
+      }
     }
 
     return score;
   }
 
-  function scoreTransition(prevC, curC, isNewBar, styleCfg, mode, meterProfile, pyMod) {
+  function scoreTransition(prevC, curC, isNewBar, styleCfg, mode, meterProfile, pyMod, transCtx) {
     const pId = prevC.id;
     const cId = curC.id;
+    const ctx = transCtx || {};
+    const isLastSlot = Boolean(ctx.is_last);
+    const isPenultimateSlot = Boolean(ctx.is_penult);
+    const isPhraseEnd = Boolean(ctx.is_phrase_end);
+    const useCadence = Boolean(ctx.use_cadence);
+    const curSlot = ctx.cur_slot || null;
+    const cadenceWeight = styleCfg.cadence_weight !== undefined ? styleCfg.cadence_weight : 1.0;
+    const retroWeight = styleCfg.retrogression_weight !== undefined ? styleCfg.retrogression_weight : 1.0;
+    const subBonus = styleCfg.substitute_bonus !== undefined ? styleCfg.substitute_bonus : 0.0;
+    const secDomResolve = styleCfg.sec_dom_resolve_bonus !== undefined ? styleCfg.sec_dom_resolve_bonus : 3.2;
+    const borrowedResolve = styleCfg.borrowed_resolve_bonus !== undefined ? styleCfg.borrowed_resolve_bonus : 1.6;
 
     if (pId === cId) {
-      return isNewBar ? styleCfg.same_across_bar : styleCfg.same_within_bar;
+      if (isNewBar) {
+        let stayAcross = styleCfg.same_across_bar;
+        if (prevC.func === 'SEC_D') {
+          stayAcross -= 2.0;
+        } else if (prevC.tier === 'nondiatonic') {
+          stayAcross -= 1.2;
+        }
+        return stayAcross;
+      }
+      let stayWithin = styleCfg.same_within_bar;
+      if (curSlot) {
+        if (curSlot.is_rest_slot) {
+          stayWithin += 1.8;
+        } else if (curSlot.is_sustained_from_prev) {
+          stayWithin += 1.6;
+        } else if (curSlot.is_weak_only) {
+          stayWithin += 1.2;
+        }
+      }
+      return stayWithin;
     }
 
     let score = 0.0;
@@ -710,16 +804,39 @@
       if (meterProfile && meterProfile.isTripleSimple) {
         score -= 0.45;
       }
+      // 한 마디 내 코드 전환 절제: 지속음·쉼표·약박 짧은 음 슬롯에서는 불필요한 전환 억제
+      if (curSlot) {
+        if (curSlot.is_rest_slot) {
+          score -= 2.2;
+        } else if (curSlot.is_sustained_from_prev) {
+          score -= 2.2;
+        } else if (curSlot.is_weak_only) {
+          const cadentialSlot = useCadence && (isLastSlot || isPenultimateSlot);
+          score -= cadentialSlot ? 0.65 : 1.35;
+        }
+      }
     }
 
     let progScore = 0.0;
 
+    // 3) 세컨더리 도미넌트 및 차용화음(논다이아토닉) 해결 규칙
     if (prevC.func === 'SEC_D') {
       if (prevC.targets.has(cId)) {
-        progScore += 4.8;
+        progScore += secDomResolve;
       } else {
-        progScore -= 6.5;
+        progScore -= 8.5;
       }
+    } else if (prevC.tier === 'nondiatonic') {
+      if (prevC.targets.has(cId)) {
+        progScore += borrowedResolve;
+      } else {
+        progScore -= 5.5;
+      }
+    }
+
+    // 논다이아토닉 연속 남발 억제 (bVI -> bVII 등 합법 목표 연쇄 제외)
+    if (prevC.tier === 'nondiatonic' && curC.tier === 'nondiatonic' && !prevC.targets.has(cId)) {
+      progScore -= 3.5;
     }
 
     const pf = prevC.func;
@@ -729,44 +846,123 @@
     if (rootInterval === 5) {
       progScore += 2.2;
     } else if (rootInterval === 7) {
-      progScore += 1.0;
+      progScore += 0.9;
     } else if (rootInterval === 2 || rootInterval === 10) {
-      progScore += 1.4;
+      progScore += 1.2;
     } else if (rootInterval === 3 || rootInterval === 4 || rootInterval === 8 || rootInterval === 9) {
-      progScore += 1.1;
+      progScore += 1.0;
     }
 
+    // 2) 기능화성 진행 및 역진행 제한
     if (pf === 'D' && cf === 'T') {
-      progScore += (cId === 'I' || cId === 'i') ? 2.8 : 1.6;
+      progScore += (cId === 'I' || cId === 'i') ? 3.0 : 1.5;
     } else if (pf === 'SD' && cf === 'D') {
-      progScore += 2.4;
+      progScore += 2.6;
     } else if (pf === 'T' && cf === 'SD') {
-      progScore += 1.7;
+      progScore += 1.8;
     } else if (pf === 'T' && cf === 'D') {
       progScore += 1.2;
     } else if (pf === 'SD' && cf === 'T') {
-      progScore += 1.3;
+      progScore += (pId === 'IV' || pId === 'iv') ? 1.4 : 0.4;
     } else if (pf === 'D' && cf === 'SD') {
-      progScore -= 3.4;
+      progScore -= 4.8 * retroWeight;
     } else if (pf === 'D_NAT' && cf === 'T') {
-      progScore += 1.6;
+      progScore += 1.2;
     } else if (pf === 'D_NAT' && cf === 'D') {
-      progScore += 1.1;
+      progScore += 1.2;
     } else if (pf === 'D' && cf === 'D_NAT') {
-      progScore -= 2.0;
+      progScore -= 3.0 * retroWeight;
+    } else if (pf === 'D' && cf === 'SEC_D') {
+      progScore -= 2.4 * retroWeight;
     }
 
     if (pId === 'V7' && !['I', 'i', 'vi', 'VI'].includes(cId)) {
-      progScore -= 3.0;
+      progScore -= 3.8 * retroWeight;
     }
 
     if ((pId === 'V7' && cId === 'V') || (pId === 'V' && cId === 'V7' && isNewBar)) {
-      progScore -= 1.8;
+      progScore -= 2.0;
     }
 
-    if (mode === 'minor') {
-      if ((pId === 'VI' && ['VII', 'iv', 'V', 'V7'].includes(cId)) || (pId === 'VII' && ['III', 'i'].includes(cId))) {
-        progScore += 1.2;
+    // 클래식 화성학 세부 역진행 패널티 및 정석/대리 진행 가점
+    if (mode === 'major') {
+      if (
+        (pId === 'V' && cId === 'iii')
+        || (pId === 'ii' && (cId === 'IV' || cId === 'iii'))
+        || (pId === 'iii' && cId === 'ii')
+        || (pId === 'IV' && cId === 'iii')
+        || (pId === 'ii' && cId === 'I')
+      ) {
+        progScore -= 2.2 * retroWeight;
+      }
+      if ((pId === 'ii' && (cId === 'V' || cId === 'V7')) || (pId === 'IV' && (cId === 'V' || cId === 'V7'))) {
+        progScore += 0.7;
+      }
+      // 2번 스타일 등 서정적 대리 진행 (I-vi, vi-ii, vi-IV, IV-ii, I-iii, iii-vi, iii-IV, V-vi)
+      if (
+        subBonus > 0
+        && (
+          (pId === 'I' && (cId === 'vi' || cId === 'iii'))
+          || (pId === 'vi' && (cId === 'ii' || cId === 'IV'))
+          || (pId === 'IV' && cId === 'ii')
+          || (pId === 'iii' && (cId === 'vi' || cId === 'IV'))
+          || ((pId === 'V' || pId === 'V7') && cId === 'vi')
+        )
+      ) {
+        progScore += subBonus;
+      }
+    } else {
+      if (
+        (pId === 'V' && cId === 'III')
+        || (pId === 'iio' && (cId === 'iv' || cId === 'i' || cId === 'III'))
+        || (pId === 'iv' && cId === 'III')
+        || (pId === 'v' && cId === 'iv')
+      ) {
+        progScore -= 2.2 * retroWeight;
+      }
+      if ((pId === 'iio' || pId === 'iv') && (cId === 'V' || cId === 'V7')) {
+        progScore += 0.9;
+      }
+      if ((pId === 'VI' && ['VII', 'iv', 'iio', 'V', 'V7'].includes(cId)) || (pId === 'VII' && ['III', 'i'].includes(cId))) {
+        progScore += 1.1;
+      }
+      if (
+        subBonus > 0
+        && (
+          (pId === 'i' && (cId === 'VI' || cId === 'III'))
+          || (pId === 'VI' && (cId === 'iio' || cId === 'iv' || cId === 'III'))
+          || (pId === 'III' && (cId === 'VI' || cId === 'iv'))
+          || (pId === 'iv' && cId === 'iio')
+          || ((pId === 'V' || pId === 'V7') && cId === 'VI')
+        )
+      ) {
+        progScore += subBonus;
+      }
+    }
+
+    // 1) 종지 및 악구 끝 연결 강화
+    const tonicId = mode === 'major' ? 'I' : 'i';
+    if (useCadence && isLastSlot) {
+      if (pf === 'D' && cId === tonicId) {
+        progScore += (mode === 'minor' ? 3.6 : 2.6) * cadenceWeight;
+      } else if ((pId === 'IV' || pId === 'iv') && cId === tonicId) {
+        progScore += 0.8 * cadenceWeight;
+      } else if ((pId === 'ii' || pId === 'iio') && cId === tonicId) {
+        progScore -= 2.0 * cadenceWeight;
+      } else if (pf === 'D_NAT' && cId === tonicId && mode === 'minor') {
+        progScore -= 2.4 * cadenceWeight;
+      }
+    } else if (useCadence && isPenultimateSlot && cf === 'D') {
+      if (pf === 'SD' || pId === 'V7/V') {
+        progScore += 1.4 * cadenceWeight;
+      }
+    } else if (isPhraseEnd) {
+      if (pf === 'D' && cId === tonicId) {
+        progScore += (mode === 'minor' ? 2.0 : 1.4) * cadenceWeight;
+      } else if ((pf === 'SD' || pf === 'T') && cf === 'D') {
+        progScore += (mode === 'minor' ? 1.6 : 1.1) * cadenceWeight;
+      } else if (pf === 'D_NAT' && cId === tonicId && mode === 'minor') {
+        progScore -= 1.4 * cadenceWeight;
       }
     }
 
@@ -785,12 +981,29 @@
     const dp = Array.from({ length: nSlots }, () => new Array(nChords).fill(-1e18));
     const back = Array.from({ length: nSlots }, () => new Array(nChords).fill(-1));
 
+    // 마지막 마디가 긴 지속음·쉼표로 이어질 경우, 실제 종지 으뜸화음이 시작되는 슬롯을 찾아 직전 슬롯을 종지 준비점으로 정렬
+    let cadenceStartIdx = nSlots - 1;
+    const lastBarNum = slotsMeta[nSlots - 1].bar_number;
+    while (
+      cadenceStartIdx > 0
+      && slotsMeta[cadenceStartIdx].bar_number === lastBarNum
+      && (slotsMeta[cadenceStartIdx].is_sustained_from_prev || slotsMeta[cadenceStartIdx].is_rest_slot)
+    ) {
+      cadenceStartIdx -= 1;
+    }
+    const cadencePenultIdx = cadenceStartIdx - 1;
+
     for (let t = 0; t < nSlots; t += 1) {
       const sm = slotsMeta[t];
       const isFirst = t === 0;
-      const isLast = t === nSlots - 1;
-      const isPenult = t === nSlots - 2;
+      const isLast = t >= cadenceStartIdx;
+      const isLastEntry = t === cadenceStartIdx;
+      const isPenult = t === cadencePenultIdx;
       const isNewBar = t > 0 && sm.bar_number !== slotsMeta[t - 1].bar_number;
+      const slotCtx = {
+        is_phrase_end: Boolean(sm.is_phrase_end),
+        is_phrase_penult: Boolean(sm.is_phrase_penult),
+      };
 
       for (let j = 0; j < nChords; j += 1) {
         const chord = catalog[j];
@@ -804,7 +1017,8 @@
           isPenult,
           useCadence,
           mode,
-          pyMod
+          pyMod,
+          slotCtx
         );
 
         let divPen = 0.0;
@@ -813,7 +1027,12 @@
           for (const pPath of prevPaths) {
             if (pPath[t] === chord.id) matches += 1;
           }
-          divPen = -(styleCfg.diversity_penalty || 0.0) * matches;
+          // 종지 직전 딸림화음은 스타일 다양성 감점을 완화해 2·3번 스타일도 정격종지(V/V7->I)를 자연스럽게 유지
+          let divScale = 1.0;
+          if (useCadence && isPenult && chord.func === 'D') {
+            divScale = 0.25;
+          }
+          divPen = -(styleCfg.diversity_penalty || 0.0) * matches * divScale;
         }
 
         if (t === 0) {
@@ -821,8 +1040,15 @@
         } else {
           let bestVal = -1e18;
           let bestPrev = 0;
+          const transCtx = {
+            is_last: isLastEntry,
+            is_penult: isPenult,
+            is_phrase_end: Boolean(sm.is_phrase_end),
+            use_cadence: useCadence,
+            cur_slot: sm,
+          };
           for (let i = 0; i < nChords; i += 1) {
-            const tr = scoreTransition(catalog[i], chord, isNewBar, styleCfg, mode, meterProfile, pyMod);
+            const tr = scoreTransition(catalog[i], chord, isNewBar, styleCfg, mode, meterProfile, pyMod, transCtx);
             const val = dp[t - 1][i] + tr + em + divPen;
             if (val > bestVal) {
               bestVal = val;
@@ -1200,6 +1426,35 @@
     const analyzedEvents = analyzeMelodyEvents(songData, barsMeta, strongBeats, meterProfile, Frac, pyMod);
 
     const pickupBarNumbers = new Set();
+    const nonPickupBars = barsMeta.filter((bm) => !bm.isPickup);
+    const totalNonPickupBars = nonPickupBars.length;
+    const phraseEndBarNumbers = new Set();
+
+    if (totalNonPickupBars >= 6) {
+      for (let bIdx = 0; bIdx < totalNonPickupBars; bIdx += 1) {
+        const phraseNum = bIdx + 1;
+        if (phraseNum > totalNonPickupBars - 2) continue;
+        const bm = nonPickupBars[bIdx];
+        if (phraseNum % 4 === 0) {
+          phraseEndBarNumbers.add(bm.bar_number);
+          continue;
+        }
+        if (phraseNum >= 4 && phraseNum % 2 === 0) {
+          const halfPoint = bm.startFrac.add(bm.durFrac.div(new Frac(2, 1)));
+          const secondHalfEvents = analyzedEvents.filter(
+            (ev) => ev.endFrac.gt(halfPoint) && ev.startFrac.lt(bm.endFrac)
+          );
+          const endsWithRest = secondHalfEvents.length === 0;
+          const endsWithSingleLong = secondHalfEvents.length === 1
+            && secondHalfEvents[0].isLong
+            && secondHalfEvents[0].endFrac.gte(bm.endFrac);
+          if (endsWithRest || endsWithSingleLong) {
+            phraseEndBarNumbers.add(bm.bar_number);
+          }
+        }
+      }
+    }
+
     const slotsMeta = [];
     for (const bm of barsMeta) {
       if (bm.isPickup) {
@@ -1208,17 +1463,35 @@
       }
       const slotLens = buildBarSlotsForDuration(tsInfo, bm.durFrac, maxChords, meterProfile, Frac);
       let cursor = bm.startFrac;
-      for (const slen of slotLens) {
+      const isBarPhraseEnd = phraseEndBarNumbers.has(bm.bar_number);
+      for (let sIdx = 0; sIdx < slotLens.length; sIdx += 1) {
+        const slen = slotLens[sIdx];
         const sEnd = cursor.add(slen);
         const slotStrongBeats = strongBeats.filter((sb) => sb.pos.gte(cursor) && sb.pos.lt(sEnd));
         const notesInSlot = collectSlotMelodyNotes(analyzedEvents, cursor, sEnd, slotStrongBeats, Frac);
+        const hasNewOnset = analyzedEvents.some((ev) => ev.startFrac.gte(cursor) && ev.startFrac.lt(sEnd));
+        const isRestSlot = notesInSlot.length === 0;
+        const isSustainedFromPrev = sIdx > 0 && !isRestSlot && !hasNewOnset;
+        const isWeakOnly = sIdx > 0 && !isRestSlot && notesInSlot.every((n) => !n.is_strong && !n.is_long);
+        const isLastSlotInBar = sIdx === slotLens.length - 1;
         slotsMeta.push({
           bar_number: bm.bar_number,
           start_beat: cursor,
           duration_beats: slen,
           notes: notesInSlot,
+          is_rest_slot: isRestSlot,
+          is_sustained_from_prev: isSustainedFromPrev,
+          is_weak_only: isWeakOnly,
+          is_phrase_end: isBarPhraseEnd && isLastSlotInBar,
+          is_phrase_penult: false,
         });
         cursor = sEnd;
+      }
+    }
+
+    for (let t = 1; t < slotsMeta.length; t += 1) {
+      if (slotsMeta[t].is_phrase_end) {
+        slotsMeta[t - 1].is_phrase_penult = true;
       }
     }
 
@@ -1228,16 +1501,21 @@
         name: '1번 스타일',
         description: '',
         tier_bias: {
-          primary: 1.25,
-          primary_nat: 0.45,
-          secondary: 0.15,
-          secondary_dom: 0.25,
-          nondiatonic: -1.80,
+          primary: 1.65,
+          primary_nat: 0.20,
+          secondary: -0.10,
+          secondary_dom: 0.30,
+          nondiatonic: -3.60,
         },
-        same_within_bar: 2.40,
-        same_across_bar: -0.9,
-        change_within_bar: -2.40,
-        v7_cadence_bonus: 0.5,
+        same_within_bar: 2.65,
+        same_across_bar: -0.85,
+        change_within_bar: -2.65,
+        cadence_weight: 1.30,
+        retrogression_weight: 1.30,
+        substitute_bonus: 0.0,
+        sec_dom_resolve_bonus: 1.2,
+        borrowed_resolve_bonus: 0.8,
+        v7_cadence_bonus: 0.6,
         diversity_penalty: 0.0,
       },
       {
@@ -1245,34 +1523,44 @@
         name: '2번 스타일',
         description: '',
         tier_bias: {
-          primary: 0.35,
-          primary_nat: 0.55,
-          secondary: 1.35,
-          secondary_dom: 0.55,
-          nondiatonic: -0.35,
+          primary: 0.25,
+          primary_nat: 0.45,
+          secondary: 1.65,
+          secondary_dom: 0.65,
+          nondiatonic: -2.80,
         },
-        same_within_bar: 1.80,
-        same_across_bar: -1.35,
-        change_within_bar: -1.65,
-        v7_cadence_bonus: 0.9,
-        diversity_penalty: 1.60,
+        same_within_bar: 2.00,
+        same_across_bar: -1.30,
+        change_within_bar: -1.85,
+        cadence_weight: 1.05,
+        retrogression_weight: 1.10,
+        substitute_bonus: 1.15,
+        sec_dom_resolve_bonus: 1.6,
+        borrowed_resolve_bonus: 1.2,
+        v7_cadence_bonus: 1.0,
+        diversity_penalty: 1.45,
       },
       {
         id: 3,
         name: '3번 스타일',
         description: '',
         tier_bias: {
-          primary: 0.05,
-          primary_nat: 0.35,
-          secondary: 0.85,
-          secondary_dom: 0.95,
-          nondiatonic: 0.85,
+          primary: 0.0,
+          primary_nat: 0.25,
+          secondary: 0.80,
+          secondary_dom: 1.00,
+          nondiatonic: 0.55,
         },
-        same_within_bar: 1.00,
-        same_across_bar: -1.75,
-        change_within_bar: -0.95,
-        v7_cadence_bonus: 1.2,
-        diversity_penalty: 1.65,
+        same_within_bar: 1.25,
+        same_across_bar: -1.60,
+        change_within_bar: -1.15,
+        cadence_weight: 1.05,
+        retrogression_weight: 1.00,
+        substitute_bonus: 0.55,
+        sec_dom_resolve_bonus: 3.0,
+        borrowed_resolve_bonus: 2.2,
+        v7_cadence_bonus: 1.3,
+        diversity_penalty: 1.45,
       },
     ];
 
