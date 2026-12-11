@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1b2436" />
+  <meta name="app-version" content="v2.0" />
   <meta name="description" id="metaDescription" content="텍스트로 작성한 멜로디와 4성부 화성풀이를 피아노로 들어보고, 코드 반주와 시벨리우스 악보(.musicxml)·미디(.mid)로 저장하는 웹앱 피아고(Piago)" />
   <title>피아고 (Piago) - 멜로디·화성풀이 스케치</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
@@ -1640,6 +1641,11 @@
     <!-- 2. 피아고를 소개합니다 -->
     <div id="viewIntro" role="presentation" hidden>
       <h2 id="introViewHeading" class="view-heading" tabindex="-1" data-i18n="intro.heading">피아고를 소개합니다</h2>
+      <div class="guide-actions" role="presentation" style="margin: 0 0 18px;">
+        <button type="button" id="openSolgaeAppsBtn" class="btn-secondary-nav" data-jump-view="apps">
+          솔개의 공방 프로그램들
+        </button>
+      </div>
       <p class="view-lead" data-i18n="intro.lead">
         피아고(Piago)는 시각장애인 작곡 입문자를 비롯해 복잡한 악보 사보 프로그램이 부담스러운 누구나, 익숙한 일반 텍스트 파일(.txt)만으로 멜로디와 화성을 스케치하고 피아노 소리로 바로 확인해 볼 수 있도록 만든 웹 프로그램입니다.
       </p>
@@ -1780,6 +1786,11 @@
           피아고 사용하기 화면으로 이동
         </button>
       </div>
+    </div>
+
+    <!-- 5. 솔개의 공방 프로그램들 (#apps) -->
+    <div id="viewApps" role="presentation" hidden>
+      <div id="solgaeAppsContainer" role="presentation"></div>
     </div>
 
     <!-- 하단 프로그램 정보·문의 및 피아노 음원 출처 -->
@@ -3288,10 +3299,93 @@
         panel: document.getElementById('viewSamples'),
         heading: document.getElementById('samplesViewHeading'),
       },
+      apps: {
+        panel: document.getElementById('viewApps'),
+        heading: null,
+      },
     };
     const navButtons = Array.from(document.querySelectorAll('.nav-btn[data-view]'));
     const jumpViewButtons = Array.from(document.querySelectorAll('[data-jump-view]'));
+    const openSolgaeAppsBtn = document.getElementById('openSolgaeAppsBtn');
+    const solgaeAppsContainer = document.getElementById('solgaeAppsContainer');
+    const SOLGAE_APPS_SCRIPT_URL = 'https://solgae1981.github.io/solgae-apps/showcase.js';
     let currentViewName = 'main';
+    let appsReturnView = 'main';
+    let solgaeAppsScriptPromise = null;
+
+    function loadSolgaeAppsScript() {
+      if (window.SolgaeApps && typeof window.SolgaeApps.render === 'function') {
+        return Promise.resolve(window.SolgaeApps);
+      }
+      if (solgaeAppsScriptPromise) return solgaeAppsScriptPromise;
+      solgaeAppsScriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = SOLGAE_APPS_SCRIPT_URL;
+        script.async = true;
+        script.onload = () => {
+          if (window.SolgaeApps && typeof window.SolgaeApps.render === 'function') {
+            resolve(window.SolgaeApps);
+          } else {
+            solgaeAppsScriptPromise = null;
+            reject(new Error('SolgaeApps renderer missing'));
+          }
+        };
+        script.onerror = () => {
+          solgaeAppsScriptPromise = null;
+          reject(new Error('Failed to load showcase.js'));
+        };
+        document.head.appendChild(script);
+      });
+      return solgaeAppsScriptPromise;
+    }
+
+    function closeSolgaeAppsView() {
+      const target = appsReturnView === 'intro' ? 'intro' : 'main';
+      switchView(target, { moveFocus: target !== 'intro', updateHash: true });
+      if (target === 'intro' && openSolgaeAppsBtn) {
+        openSolgaeAppsBtn.focus();
+      }
+    }
+
+    function renderSolgaeAppsView(moveFocus) {
+      if (!solgaeAppsContainer) return;
+      loadSolgaeAppsScript()
+        .then((api) =>
+          api.render(solgaeAppsContainer, {
+            appId: 'piago',
+            closeLabel: '닫기',
+            onClose: closeSolgaeAppsView,
+          })
+        )
+        .then((headingEl) => {
+          if (moveFocus && headingEl && typeof headingEl.focus === 'function') {
+            headingEl.focus();
+          }
+        })
+        .catch(() => {
+          solgaeAppsContainer.innerHTML = '';
+          const h2 = document.createElement('h2');
+          h2.className = 'view-heading';
+          h2.tabIndex = -1;
+          h2.textContent = "'솔개의 공방' 소개 페이지";
+          const p = document.createElement('p');
+          p.className = 'view-lead';
+          p.textContent = '프로그램 목록을 불러오지 못했습니다. 인터넷 연결 상태를 확인한 뒤 다시 시도해 주세요.';
+          const actions = document.createElement('div');
+          actions.className = 'guide-actions';
+          actions.setAttribute('role', 'presentation');
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.className = 'btn-secondary-nav';
+          closeBtn.textContent = '닫기';
+          closeBtn.addEventListener('click', closeSolgaeAppsView);
+          actions.appendChild(closeBtn);
+          solgaeAppsContainer.appendChild(h2);
+          solgaeAppsContainer.appendChild(p);
+          solgaeAppsContainer.appendChild(actions);
+          if (moveFocus) h2.focus();
+        });
+    }
 
     function resolveViewFromHash() {
       const hash = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
@@ -3301,6 +3395,10 @@
     function switchView(viewName, options = {}) {
       const targetView = Object.prototype.hasOwnProperty.call(VIEW_CONFIG, viewName) ? viewName : 'main';
       const { moveFocus = true, updateHash = true } = options;
+
+      if (targetView === 'apps' && currentViewName !== 'apps') {
+        appsReturnView = currentViewName === 'intro' ? 'intro' : 'main';
+      }
 
       Object.entries(VIEW_CONFIG).forEach(([key, config]) => {
         if (!config.panel) return;
@@ -3337,6 +3435,12 @@
         }
       }
 
+      if (targetView === 'apps') {
+        window.scrollTo({ top: 0 });
+        renderSolgaeAppsView(moveFocus);
+        return;
+      }
+
       if (moveFocus) {
         const headingEl = VIEW_CONFIG[targetView] && VIEW_CONFIG[targetView].heading;
         if (headingEl) {
@@ -3344,6 +3448,12 @@
         }
       }
     }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && currentViewName === 'apps') {
+        closeSolgaeAppsView();
+      }
+    });
 
     navButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
