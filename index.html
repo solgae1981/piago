@@ -3308,7 +3308,8 @@
     const jumpViewButtons = Array.from(document.querySelectorAll('[data-jump-view]'));
     const openSolgaeAppsBtn = document.getElementById('openSolgaeAppsBtn');
     const solgaeAppsContainer = document.getElementById('solgaeAppsContainer');
-    const SOLGAE_APPS_SCRIPT_URL = 'https://solgae1981.github.io/solgae-apps/showcase.js';
+    const siteFooter = document.querySelector('.site-footer');
+    const SOLGAE_APPS_SCRIPT_URL = 'https://solgae1981.github.io/solgae-apps/showcase.js?v=1.1.0';
     let currentViewName = 'main';
     let appsReturnView = 'main';
     let solgaeAppsScriptPromise = null;
@@ -3404,6 +3405,9 @@
         if (!config.panel) return;
         config.panel.hidden = key !== targetView;
       });
+      if (siteFooter) {
+        siteFooter.hidden = targetView === 'apps';
+      }
 
       navButtons.forEach((btn) => {
         const isCurrent = btn.dataset.view === targetView;

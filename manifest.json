@@ -3,6 +3,7 @@
   "short_name": "피아고",
   "description": "텍스트로 작성한 멜로디와 4성부 화성풀이를 피아노로 듣고 코드 반주와 악보를 만드는 반응형 웹앱",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#f5f2eb",
   "theme_color": "#1b2436",
