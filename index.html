@@ -980,6 +980,123 @@
       cursor: pointer;
     }
 
+    /* 바딩이 콤보상자 (펼침 버튼 + 선택지 패널 규격) */
+    .picker-wrap {
+      position: relative;
+      width: 100%;
+      margin-bottom: 12px;
+    }
+
+    .picker-trigger {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--ink-strong);
+      background-color: var(--surface-soft);
+      border: 1.5px solid var(--border-mid);
+      border-radius: 12px;
+      text-align: left;
+    }
+
+    .picker-trigger::after {
+      content: "";
+      display: inline-block;
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid currentColor;
+      flex-shrink: 0;
+      transition: transform 0.16s ease;
+    }
+
+    .picker-trigger[aria-expanded="true"] {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .picker-trigger[aria-expanded="true"]::after {
+      transform: rotate(180deg);
+    }
+
+    .picker-trigger:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .picker-panel {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+      max-height: 280px;
+      overflow-y: auto;
+      padding: 6px;
+      background-color: var(--card-bg);
+      border: 1.5px solid #9cb6dc;
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(21, 27, 38, 0.14), 0 2px 6px rgba(21, 27, 38, 0.06);
+    }
+
+    .picker-option {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 12px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      line-height: 1.45;
+      color: var(--ink-main);
+      background-color: var(--card-bg);
+      border: 1px solid transparent;
+      border-left: 4px solid transparent;
+      border-radius: 8px;
+      text-align: left;
+      white-space: normal;
+    }
+
+    .picker-option:hover:not(:disabled) {
+      background-color: var(--surface-tint);
+      border-color: #cbd5e1;
+      border-left-color: #94a3b8;
+      color: var(--ink-strong);
+    }
+
+    .picker-option:focus-visible {
+      outline: 3px solid var(--brass);
+      outline-offset: -2px;
+    }
+
+    .picker-option.is-selected {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+      border-color: #b7c9e6;
+      border-left-color: var(--primary);
+    }
+
+    .picker-option.is-selected:hover:not(:disabled) {
+      background-color: #e2ebf8;
+      border-color: #9cb6dc;
+      border-left-color: var(--primary);
+      color: var(--primary);
+    }
+
     .metronome-option {
       margin-bottom: 14px;
     }
@@ -1080,6 +1197,17 @@
     .harmony-panel .option-row {
       background-color: #ffffff;
       border-color: #d7d0c3;
+    }
+
+    .harmony-panel .picker-trigger {
+      background-color: #ffffff;
+      border-color: #d7d0c3;
+    }
+
+    .harmony-panel .picker-trigger[aria-expanded="true"],
+    .harmony-panel .picker-trigger:hover:not(:disabled) {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
     }
 
     .btn-harmonize {
@@ -1347,6 +1475,10 @@
         font-size: 16px; /* iOS Safari 포커스 자동 확대 방지 */
       }
 
+      .picker-trigger {
+        font-size: 16px;
+      }
+
       .harmony-panel,
       .harmony-results,
       .song-info-card,
@@ -1497,9 +1629,15 @@
 
       <!-- 단선율 멜로디 전용 제어 -->
       <div id="melodyOnlyControls" role="presentation">
-        <div class="option-row" role="presentation">
-          <span class="option-label" aria-hidden="true" data-i18n="main.startBarLabel">재생 시작 마디</span>
-          <select id="startBarSelect" class="option-select" aria-label="재생 시작 마디" data-i18n-aria="main.startBarLabel"></select>
+        <div class="picker-wrap start-bar-picker" role="presentation">
+          <button
+            type="button"
+            id="startBarTrigger"
+            class="picker-trigger"
+            aria-expanded="false"
+            aria-controls="startBarPanel"
+          >재생 시작 마디: 1마디 (처음부터)</button>
+          <div id="startBarPanel" class="picker-panel" hidden></div>
         </div>
 
         <div class="check-option metronome-option" role="presentation">
@@ -1535,14 +1673,20 @@
             </div>
           </div>
 
-          <div class="option-row" role="presentation">
-            <span class="option-label" aria-hidden="true" data-i18n="main.maxChordsLabel">한 마디 최대 코드 수</span>
-            <select id="maxChordsSelect" class="option-select" aria-label="한 마디 최대 코드 수" data-i18n-aria="main.maxChordsLabel">
-              <option value="1" data-i18n="main.maxChords1">마디당 최대 1개</option>
-              <option value="2" selected data-i18n="main.maxChords2">마디당 최대 2개</option>
-              <option value="3" data-i18n="main.maxChords3">마디당 최대 3개</option>
-              <option value="4" data-i18n="main.maxChords4">마디당 최대 4개</option>
-            </select>
+          <div class="picker-wrap max-chords-picker" role="presentation">
+            <button
+              type="button"
+              id="maxChordsTrigger"
+              class="picker-trigger"
+              aria-expanded="false"
+              aria-controls="maxChordsPanel"
+            >한 마디 최대 코드 수: 마디당 최대 2개</button>
+            <div id="maxChordsPanel" class="picker-panel" hidden>
+              <button type="button" class="picker-option" data-value="1" data-short-label="마디당 최대 1개" aria-pressed="false">마디당 최대 1개</button>
+              <button type="button" class="picker-option is-selected" data-value="2" data-short-label="마디당 최대 2개" aria-pressed="true">마디당 최대 2개</button>
+              <button type="button" class="picker-option" data-value="3" data-short-label="마디당 최대 3개" aria-pressed="false">마디당 최대 3개</button>
+              <button type="button" class="picker-option" data-value="4" data-short-label="마디당 최대 4개" aria-pressed="false">마디당 최대 4개</button>
+            </div>
           </div>
 
           <button type="button" id="harmonizeBtn" class="btn-harmonize">
@@ -1874,7 +2018,8 @@
     };
     const playHarmonyExBtn = document.getElementById('playHarmonyExBtn');
     const stopHarmonyExBtn = document.getElementById('stopHarmonyExBtn');
-    const startBarSelect = document.getElementById('startBarSelect');
+    const startBarTrigger = document.getElementById('startBarTrigger');
+    const startBarPanel = document.getElementById('startBarPanel');
     const metronomeCheckbox = document.getElementById('metronomeCheckbox');
     const playBtn = document.getElementById('playBtn');
     const stopBtn = document.getElementById('stopBtn');
@@ -1882,7 +2027,8 @@
     const useSecondaryCheckbox = document.getElementById('useSecondaryCheckbox');
     const useNondiatonicCheckbox = document.getElementById('useNondiatonicCheckbox');
     const useCadenceCheckbox = document.getElementById('useCadenceCheckbox');
-    const maxChordsSelect = document.getElementById('maxChordsSelect');
+    const maxChordsTrigger = document.getElementById('maxChordsTrigger');
+    const maxChordsPanel = document.getElementById('maxChordsPanel');
     const harmonizeBtn = document.getElementById('harmonizeBtn');
 
     const harmonyResultsSection = document.getElementById('harmonyResultsSection');
@@ -1973,6 +2119,225 @@
           row.classList.toggle('is-checked', Boolean(input.checked));
         }
       });
+    }
+
+    // 바딩이 콤보상자(createDisclosurePicker) 규격: 펼침 버튼 + 선택지 버튼 패널
+    const disclosurePickers = [];
+
+    function closeAllPickers(exceptPicker = null, shouldFocus = false) {
+      for (const picker of disclosurePickers) {
+        if (picker && picker !== exceptPicker && picker.isOpen()) {
+          picker.setOpen(false, Boolean(shouldFocus));
+        }
+      }
+    }
+
+    function createDisclosurePicker(config) {
+      const trigger = config.trigger;
+      const panel = config.panel;
+      const onSelect = config.onSelect;
+      if (!trigger || !panel) return null;
+
+      let prefixLabel = String(config.prefixLabel || '');
+      let options = [];
+      let currentValue = String(config.initialValue || '');
+      let isDisabled = Boolean(trigger.disabled);
+
+      function findOption(val) {
+        return options.find((btn) => btn.getAttribute('data-value') === String(val)) || options[0] || null;
+      }
+
+      function updateTriggerText(matched) {
+        const shortLabel = matched
+          ? (matched.getAttribute('data-short-label') || matched.textContent.trim())
+          : '';
+        trigger.textContent = shortLabel ? `${prefixLabel}: ${shortLabel}` : prefixLabel;
+      }
+
+      function setValue(val) {
+        const matched = findOption(val);
+        if (!matched) {
+          currentValue = '';
+          updateTriggerText(null);
+          return;
+        }
+        currentValue = String(matched.getAttribute('data-value') || '');
+        updateTriggerText(matched);
+        for (const btn of options) {
+          const selected = btn === matched;
+          btn.classList.toggle('is-selected', selected);
+          btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        }
+      }
+
+      function setPrefixLabel(nextPrefix) {
+        prefixLabel = String(nextPrefix || '');
+        updateTriggerText(findOption(currentValue));
+      }
+
+      function bindOptionClick(btn) {
+        btn.addEventListener('click', () => {
+          const nextVal = String(btn.getAttribute('data-value') || '');
+          const shortLabel = btn.getAttribute('data-short-label') || btn.textContent.trim();
+          setValue(nextVal);
+          setOpen(false, true);
+          if (typeof onSelect === 'function') {
+            onSelect(nextVal, shortLabel);
+          }
+        });
+      }
+
+      function setOptions(items, nextValue = null) {
+        const prevVal = nextValue !== null ? String(nextValue) : currentValue;
+        panel.innerHTML = '';
+        options = [];
+        (items || []).forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'picker-option';
+          btn.setAttribute('data-value', String(item.value));
+          btn.setAttribute('data-short-label', String(item.shortLabel || item.label));
+          btn.setAttribute('aria-pressed', 'false');
+          btn.disabled = isDisabled;
+          btn.textContent = String(item.label);
+          bindOptionClick(btn);
+          panel.appendChild(btn);
+          options.push(btn);
+        });
+        setValue(prevVal);
+      }
+
+      function isOpen() {
+        return !panel.hidden;
+      }
+
+      function setOpen(open, shouldFocus) {
+        const willOpen = Boolean(open) && !isDisabled && options.length > 0;
+        if (willOpen) {
+          closeAllPickers(api, false);
+        }
+        panel.hidden = !willOpen;
+        trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (willOpen && shouldFocus) {
+          const activeBtn = findOption(currentValue);
+          if (activeBtn) {
+            activeBtn.focus();
+            if (typeof activeBtn.scrollIntoView === 'function') {
+              activeBtn.scrollIntoView({ block: 'nearest' });
+            }
+          }
+        } else if (!willOpen && shouldFocus) {
+          trigger.focus();
+        }
+      }
+
+      function setDisabled(disabled) {
+        isDisabled = Boolean(disabled);
+        trigger.disabled = isDisabled;
+        for (const btn of options) {
+          btn.disabled = isDisabled;
+        }
+        if (isDisabled && isOpen()) {
+          setOpen(false, false);
+        }
+      }
+
+      trigger.addEventListener('click', () => {
+        setOpen(!isOpen(), true);
+      });
+
+      trigger.addEventListener('keydown', (ev) => {
+        if (ev.key === 'ArrowDown' && !isOpen()) {
+          ev.preventDefault();
+          setOpen(true, true);
+        } else if (ev.key === 'Escape' && isOpen()) {
+          ev.preventDefault();
+          setOpen(false, true);
+        }
+      });
+
+      panel.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          setOpen(false, true);
+          return;
+        }
+        if (options.length === 0) return;
+        const idx = options.indexOf(document.activeElement);
+        if (idx === -1) return;
+        if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          options[(idx + 1) % options.length].focus();
+        } else if (ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          options[(idx - 1 + options.length) % options.length].focus();
+        } else if (ev.key === 'Home') {
+          ev.preventDefault();
+          options[0].focus();
+        } else if (ev.key === 'End') {
+          ev.preventDefault();
+          options[options.length - 1].focus();
+        }
+      });
+
+      options = Array.from(panel.querySelectorAll('.picker-option'));
+      options.forEach((btn) => {
+        btn.disabled = isDisabled;
+        bindOptionClick(btn);
+      });
+
+      const api = {
+        getValue: () => currentValue,
+        setValue,
+        setPrefixLabel,
+        setOptions,
+        isOpen,
+        setOpen,
+        setDisabled,
+        contains: (node) => trigger.contains(node) || panel.contains(node),
+      };
+
+      setValue(currentValue);
+      disclosurePickers.push(api);
+      return api;
+    }
+
+    const startBarPicker = createDisclosurePicker({
+      trigger: startBarTrigger,
+      panel: startBarPanel,
+      prefixLabel: t('main.startBarLabel'),
+      initialValue: '1',
+      onSelect: (_value, shortLabel) => {
+        setStatus('idle', t('status.startBarChanged', { label: shortLabel }));
+      },
+    });
+
+    const maxChordsPicker = createDisclosurePicker({
+      trigger: maxChordsTrigger,
+      panel: maxChordsPanel,
+      prefixLabel: t('main.maxChordsLabel'),
+      initialValue: '2',
+      onSelect: (_value, shortLabel) => {
+        setStatus('idle', t('status.maxChordsChanged', { label: shortLabel }));
+      },
+    });
+
+    function populateMaxChordsOptions(preserveValue = null) {
+      if (!maxChordsPicker) {
+        return;
+      }
+      const prevVal = preserveValue !== null ? String(preserveValue) : (maxChordsPicker.getValue() || '2');
+      const items = [1, 2, 3, 4].map((num) => {
+        const label = t(`main.maxChords${num}`);
+        return {
+          value: String(num),
+          label,
+          shortLabel: label,
+        };
+      });
+      const nextVal = ['1', '2', '3', '4'].includes(prevVal) ? prevVal : '2';
+      maxChordsPicker.setPrefixLabel(t('main.maxChordsLabel'));
+      maxChordsPicker.setOptions(items, nextVal);
     }
 
     function findClosestSampleEntry(targetMidi) {
@@ -2281,6 +2646,8 @@
     }
 
     async function startPlayback({ withHarmony = false } = {}) {
+      populateMaxChordsOptions();
+
       if (!currentSong) {
         return;
       }
@@ -2298,7 +2665,7 @@
         return;
       }
 
-      const startBar = parseInt(startBarSelect.value, 10) || 1;
+      const startBar = parseInt(startBarPicker ? startBarPicker.getValue() : '1', 10) || 1;
       const targetBar = (currentSong.bars || []).find((b) => b.bar_number === startBar);
       const offsetBeat = targetBar ? targetBar.start_beat : 0;
       const secondsPerBeat = 60.0 / Number(currentSong.tempo.bpm);
@@ -2588,26 +2955,32 @@
       harmonyMetaList.hidden = true;
       melodyOnlyControls.hidden = false;
       harmonyExerciseControls.hidden = true;
+      closeAllPickers(null, false);
       resetHarmonyUI();
       playerSection.hidden = true;
     }
 
     function populateStartBarOptions(totalBars, hasPickup = false, preserveValue = null) {
-      const prevVal = preserveValue !== null ? String(preserveValue) : null;
-      startBarSelect.innerHTML = '';
+      if (!startBarPicker) {
+        return;
+      }
+      const prevVal = preserveValue !== null ? String(preserveValue) : startBarPicker.getValue();
+      const items = [];
       for (let i = 1; i <= totalBars; i += 1) {
-        const opt = document.createElement('option');
-        opt.value = String(i);
-        if (i === 1) {
-          opt.textContent = hasPickup ? t('dyn.startBarFirstPickup') : t('dyn.startBarFirst');
-        } else {
-          opt.textContent = t('dyn.startBarN', { bar: i });
-        }
-        startBarSelect.appendChild(opt);
+        const label = i === 1
+          ? (hasPickup ? t('dyn.startBarFirstPickup') : t('dyn.startBarFirst'))
+          : t('dyn.startBarN', { bar: i });
+        items.push({
+          value: String(i),
+          label,
+          shortLabel: label,
+        });
       }
-      if (prevVal && Number(prevVal) >= 1 && Number(prevVal) <= totalBars) {
-        startBarSelect.value = prevVal;
-      }
+      const nextVal = (prevVal && Number(prevVal) >= 1 && Number(prevVal) <= totalBars)
+        ? prevVal
+        : '1';
+      startBarPicker.setPrefixLabel(t('main.startBarLabel'));
+      startBarPicker.setOptions(items, nextVal);
     }
 
     function sanitizeFilename(name) {
@@ -2691,6 +3064,11 @@
 
     // 마우스 클릭 시 체크상자·라디오버튼·콤보상자 옆 텍스트를 눌러도 자연스럽게 동작하도록 보조 처리
     document.addEventListener('click', (event) => {
+      for (const picker of disclosurePickers) {
+        if (picker && picker.isOpen() && !picker.contains(event.target)) {
+          picker.setOpen(false, false);
+        }
+      }
       const optionRow = event.target.closest('.check-option, .radio-option');
       if (optionRow) {
         const control = optionRow.querySelector('input[type="checkbox"], input[type="radio"]');
@@ -2817,7 +3195,7 @@
           ? t('dyn.barsCountPickup', { bars: currentSong.total_bars, notes: currentSong.total_notes })
           : t('dyn.barsCount', { bars: currentSong.total_bars, notes: currentSong.total_notes });
 
-        const prevStartBar = startBarSelect.value || '1';
+        const prevStartBar = (startBarPicker && startBarPicker.getValue()) || '1';
         populateStartBarOptions(currentSong.total_bars, Boolean(currentSong.has_pickup), prevStartBar);
 
         const optIds = Object.keys(harmonyOptionsMap);
@@ -2876,6 +3254,7 @@
       }
 
       renderCurrentSongMetaUI();
+      closeAllPickers(null, false);
       if (currentSong.mode !== 'harmony_exercise') {
         populateStartBarOptions(currentSong.total_bars, Boolean(currentSong.has_pickup), '1');
       }
@@ -2986,7 +3365,7 @@
         const result = window.PiagoHarmonizer.generateHarmonyOptions(currentSong, {
           use_secondary: useSecondaryCheckbox.checked,
           use_nondiatonic: useNondiatonicCheckbox.checked,
-          max_chords_per_bar: parseInt(maxChordsSelect.value, 10) || 2,
+          max_chords_per_bar: parseInt(maxChordsPicker ? maxChordsPicker.getValue() : '2', 10) || 2,
           use_cadence: useCadenceCheckbox.checked,
           lang: getCurrentLang(),
         });
@@ -3079,6 +3458,8 @@
     });
 
     async function saveOutputFile(kind) {
+      populateMaxChordsOptions();
+
       if (!currentSong) {
         return;
       }
@@ -3190,9 +3571,13 @@
       downloadMusicXmlBtn.disabled = true;
       downloadMidiBtn.disabled = true;
       downloadChordTextBtn.disabled = true;
-      startBarSelect.disabled = true;
+      if (startBarPicker) {
+        startBarPicker.setDisabled(true);
+      }
       metronomeCheckbox.disabled = true;
-      maxChordsSelect.disabled = true;
+      if (maxChordsPicker) {
+        maxChordsPicker.setDisabled(true);
+      }
       useSecondaryCheckbox.disabled = true;
       useNondiatonicCheckbox.disabled = true;
       useCadenceCheckbox.disabled = true;
@@ -3396,6 +3781,8 @@
     function switchView(viewName, options = {}) {
       const targetView = Object.prototype.hasOwnProperty.call(VIEW_CONFIG, viewName) ? viewName : 'main';
       const { moveFocus = true, updateHash = true } = options;
+
+      closeAllPickers(null, false);
 
       if (targetView === 'apps' && currentViewName !== 'apps') {
         appsReturnView = currentViewName === 'intro' ? 'intro' : 'main';
@@ -3891,10 +4278,15 @@
         }
       });
 
+      populateMaxChordsOptions();
+
       if (!currentSong) {
         fileNameDisplay.textContent = t('main.noFile');
         songTitleHeading.textContent = t('main.songInfoDefault');
         saveTargetHint.textContent = t('main.saveTargetMelodyOnly');
+        if (startBarPicker) {
+          startBarPicker.setPrefixLabel(t('main.startBarLabel'));
+        }
         [1, 2, 3].forEach((id) => {
           const styleName = i18n ? i18n.getStyleName(id, lang) : `${id}번 스타일`;
           if (harmonyLabels[id]) {
