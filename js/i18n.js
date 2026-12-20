@@ -107,6 +107,7 @@
       'nav.aria': '주메뉴',
       'nav.main': '피아고 사용하기',
       'nav.intro': '피아고를 소개합니다',
+      'nav.apps': '다른 프로그램들',
       'nav.rules': '텍스트 악보의 작성 규칙',
       'nav.samples': '텍스트 악보 샘플',
 
@@ -340,6 +341,7 @@
       'nav.aria': 'Main menu',
       'nav.main': 'Use Piago',
       'nav.intro': 'About Piago',
+      'nav.apps': 'Other Programs',
       'nav.rules': 'Notation Rules',
       'nav.samples': 'Sample Scores',
 
@@ -573,6 +575,7 @@
       'nav.aria': 'メインメニュー',
       'nav.main': 'ピアゴを使う',
       'nav.intro': 'ピアゴについて',
+      'nav.apps': '他のプログラム',
       'nav.rules': 'テキスト楽譜の記法ルール',
       'nav.samples': 'テキスト楽譜サンプル',
 

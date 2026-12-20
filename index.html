@@ -315,6 +315,10 @@
       color: #ffffff;
     }
 
+    .nav-btn--full {
+      grid-column: 1 / -1;
+    }
+
     /* 메뉴별 공통 화면 제목 및 안내 카드 */
     .view-heading {
       font-size: 1.2rem;
@@ -1568,6 +1572,9 @@
       <button type="button" class="nav-btn" data-view="intro" data-i18n="nav.intro">
         피아고를 소개합니다
       </button>
+      <button type="button" id="openSolgaeAppsBtn" class="nav-btn nav-btn--full" data-view="apps" data-i18n="nav.apps">
+        다른 프로그램들
+      </button>
       <button type="button" class="nav-btn" data-view="rules" data-i18n="nav.rules">
         텍스트 악보의 작성 규칙
       </button>
@@ -1785,11 +1792,6 @@
     <!-- 2. 피아고를 소개합니다 -->
     <div id="viewIntro" role="presentation" hidden>
       <h2 id="introViewHeading" class="view-heading" tabindex="-1" data-i18n="intro.heading">피아고를 소개합니다</h2>
-      <div class="guide-actions" role="presentation" style="margin: 0 0 18px;">
-        <button type="button" id="openSolgaeAppsBtn" class="btn-secondary-nav" data-jump-view="apps">
-          솔개의 공방 프로그램들
-        </button>
-      </div>
       <p class="view-lead" data-i18n="intro.lead">
         피아고(Piago)는 시각장애인 작곡 입문자를 비롯해 복잡한 악보 사보 프로그램이 부담스러운 누구나, 익숙한 일반 텍스트 파일(.txt)만으로 멜로디와 화성을 스케치하고 피아노 소리로 바로 확인해 볼 수 있도록 만든 웹 프로그램입니다.
       </p>
@@ -3726,9 +3728,12 @@
     }
 
     function closeSolgaeAppsView() {
-      const target = appsReturnView === 'intro' ? 'intro' : 'main';
-      switchView(target, { moveFocus: target !== 'intro', updateHash: true });
-      if (target === 'intro' && openSolgaeAppsBtn) {
+      const target =
+        appsReturnView && appsReturnView !== 'apps' && Object.prototype.hasOwnProperty.call(VIEW_CONFIG, appsReturnView)
+          ? appsReturnView
+          : 'main';
+      switchView(target, { moveFocus: !openSolgaeAppsBtn, updateHash: true });
+      if (openSolgaeAppsBtn) {
         openSolgaeAppsBtn.focus();
       }
     }
@@ -3785,7 +3790,7 @@
       closeAllPickers(null, false);
 
       if (targetView === 'apps' && currentViewName !== 'apps') {
-        appsReturnView = currentViewName === 'intro' ? 'intro' : 'main';
+        appsReturnView = currentViewName;
       }
 
       Object.entries(VIEW_CONFIG).forEach(([key, config]) => {
